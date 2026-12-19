@@ -1,0 +1,8 @@
+{
+  "name": "madrasterrace-site",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "build": "python3 build.py", "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.19.2" }
+}

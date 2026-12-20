@@ -22,6 +22,24 @@ def img(i, w=900):
     ext = i.rsplit(".", 1)[-1].lower()
     return f"{WIX}{i}/v1/fit/w_{w},h_{w*2},q_85/photo.{ext}"
 
+def dims(i):
+    """Original pixel size when the Wix media id carries it (..._d_2569_1600_...), else None."""
+    m = re.search(r"_d_(\d+)_(\d+)_", i)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+def pic(i, w, alt="", sizes="100vw", lazy=True, cls=""):
+    """<img> with a srcset so phones download a smaller copy from Wix, plus width/height
+    (when known) so the page doesn't jump while photos load."""
+    steps = sorted({x for x in (360, 540, 720, 960, 1200, 1600) if x < w} | {w})
+    srcset = ", ".join(f"{img(i, x)} {x}w" for x in steps)
+    wh = ""
+    d = dims(i)
+    if d:
+        wh = f' width="{w}" height="{round(w * d[1] / d[0])}"'
+    return (f'<img src="{img(i, w)}" srcset="{srcset}" sizes="{sizes}" alt="{esc(alt)}"{wh}'
+            + (' loading="lazy" decoding="async"' if lazy else ' fetchpriority="high"')
+            + (f' class="{cls}"' if cls else "") + ">")
+
 def slugify(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
@@ -80,7 +98,7 @@ def render_body(md):
                 if m: items.append((m.group(1), m.group(2)))
                 i += 1
             out.append('<div class="gallery">' + "".join(
-                f'<a href="{img(b,1600)}"><img src="{img(b,640)}" alt="{esc(a)}" loading="lazy"></a>' for a, b in items) + "</div>")
+                f'<a href="{img(b,1600)}">{pic(b,640,a,"(max-width:760px) 100vw, 340px")}</a>' for a, b in items) + "</div>")
             i += 1; continue
         m = re.match(r"\{\{video:([\w-]+)\}\}", s)
         if m:
@@ -100,7 +118,7 @@ def render_body(md):
             cap = ""
             if i + 1 < len(lines) and re.match(r"^\*[^*].*\*$", lines[i + 1].strip()):
                 cap = f"<figcaption>{inline(lines[i+1].strip().strip('*'))}</figcaption>"; i += 1
-            out.append(f'<figure><img src="{img(m.group(2),1200)}" alt="{esc(m.group(1))}" loading="lazy">{cap}</figure>')
+            out.append(f'<figure>{pic(m.group(2),1200,m.group(1),"(max-width:820px) 100vw, 780px")}{cap}</figure>')
             i += 1; continue
         if s.startswith("## "):
             flush(); out.append(f"<h2>{inline(s[3:])}</h2>"); i += 1; continue
@@ -116,6 +134,27 @@ def render_body(md):
         para.append(s); i += 1
     flush()
     return "\n".join(out)
+
+LOGO = img("02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png", 600)
+BUSINESS = {
+    "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
+    "name": "Madras Terrace Architects", "alternateName": "Madras Terrace", "url": SITE,
+    "logo": LOGO, "image": img("02ac2d_6da57e141fc74a30852973e3ce26c690~mv2_d_4961_3508_s_4_2.jpg", 1200),
+    "description": "Eco-friendly architects and renovation specialists in Chennai: architecture, interior design "
+                   "and turnkey execution from approval to handover.",
+    "email": "info@MadrasTerrace.com", "telephone": "+91-72000-90909",
+    "address": {"@type": "PostalAddress", "streetAddress": "#702, Anna Salai, Mount Casa Blanca",
+                "addressLocality": "Chennai", "addressRegion": "Tamil Nadu", "postalCode": "600006", "addressCountry": "IN"},
+    "areaServed": {"@type": "City", "name": "Chennai"},
+    "knowsAbout": ["Residential architecture", "Sustainable architecture", "Interior design", "Building renovation",
+                   "Green building", "Water management"],
+    "memberOf": {"@type": "Organization", "name": "Indian Green Building Council"},
+    "employee": [
+        {"@type": "Person", "name": "Archana Y", "jobTitle": "Architect"},
+        {"@type": "Person", "name": "Shilesh H", "jobTitle": "Architect"},
+        {"@type": "Person", "name": "Sudheendra NK", "jobTitle": "Business Leadership"},
+    ],
+}
 
 POSTS = sorted((parse_post(os.path.join(ROOT, "content", "posts", f))
                 for f in os.listdir(os.path.join(ROOT, "content", "posts")) if f.endswith(".md")),
@@ -141,7 +180,7 @@ NAV = [("Home", "/"), ("Philosophy", "/philosophy"), ("Explore", "/explore"),
 
 CSS_VER = None  # set in main(): changes whenever the CSS changes, so browsers fetch the new file
 
-def layout(path, title, desc, body, og_image=None, extra_head="", active=None, wide=False):
+def layout(path, title, desc, body, og_image=None, extra_head="", active=None, wide=False, og_type="website"):
     url = SITE + (path if path != "/" else "")
     nav = "".join(
         f'<a href="{h}"{" aria-current=\"page\"" if (active or path) == h else ""}>{t}</a>' for t, h in NAV)
@@ -157,7 +196,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <link rel="canonical" href="{url}">
 {robots_meta}
 <meta property="og:site_name" content="Madras Terrace">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{og_type}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url}">
@@ -168,16 +207,17 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <link rel="apple-touch-icon" href="{FAVICON}180,h_180/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&text=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css?v={CSS_VER}">
 {extra_head}
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="top">
 <nav aria-label="Main">{nav}</nav>
 <a class="brand" href="/">Madras Terrace <span>Architects</span></a>
 </header>
-<main>
+<main id="main">
 {body}
 </main>
 <footer>&copy; {YEAR} by Madras Terrace</footer>
@@ -190,9 +230,11 @@ def write(path, content):
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     open(fp, "w", encoding="utf-8").write(content)
 
-def gallery(ids, w=700, big=1800):
+def gallery(ids, label, w=700, big=1800):
+    n = len(ids)
     return '<div class="gallery">' + "".join(
-        f'<a href="{img(i,big)}"><img src="{img(i,w)}" alt="" loading="lazy"></a>' for i in ids) + "</div>"
+        f'<a href="{img(i,big)}">{pic(i,w,f"{label}, photo {k} of {n}","(max-width:600px) 100vw, 340px")}</a>'
+        for k, i in enumerate(ids, 1)) + "</div>"
 
 # ------------------------------------------------------------------ pages
 def page_home():
@@ -218,12 +260,13 @@ def page_home():
     ]
     prof_html = "".join(
         f'<section class="prof"><h2>{h}</h2><div class="pair">' +
-        "".join(f'<img src="{img(i,900)}" alt="" loading="lazy">' for i in ids) + "</div></section>"
+        "".join(pic(i, 900, f"{plain(html.unescape(h))}, photo {k}", "(max-width:600px) 100vw, 500px") for k, i in enumerate(ids, 1)) + "</div></section>"
         for h, ids in prof)
     body = f"""
 <section class="wrap hero">
+<h1 class="sr">Madras Terrace Architects, Chennai</h1>
 <p class="tag">We provide a <strong>Personal Touch</strong> to Architecture and our works.</p>
-<div class="logos"><img src="{img('02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png',500)}" alt="Madras Terrace" width="250"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
+<div class="logos"><img src="{img('02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png',500)}" alt="Madras Terrace logo" width="250" height="149" fetchpriority="high"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
 </section>
 <section class="split">
 <div class="green"><h2>Core Principles:<br>Green &amp; Sustainable<br>Good Design<br>Quality in Execution<br>Eco-Friendly Environment<br>Enjoyable Living Experience</h2></div>
@@ -248,11 +291,9 @@ def page_home():
 <h3>Contact:</h3>
 <p><a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a><br><a href="tel:+917200090909">+91-72000-90909</a></p>
 </section>"""
-    ld = json.dumps({"@context": "https://schema.org", "@type": "Architect", "name": "Madras Terrace Architects",
-                     "url": SITE, "email": "info@MadrasTerrace.com", "telephone": "+91-72000-90909",
-                     "address": {"@type": "PostalAddress", "streetAddress": "#702, Anna Salai, Mount Casa Blanca",
-                                 "addressLocality": "Chennai", "postalCode": "600006", "addressCountry": "IN"}})
-    write("/", layout("/", "Madras Terrace Architects in Chennai",
+    ld = json.dumps([BUSINESS, {"@context": "https://schema.org", "@type": "WebSite", "name": "Madras Terrace Architects",
+                                "url": SITE, "publisher": {"@id": SITE + "/#business"}}])
+    write("/", layout("/", "Madras Terrace Architects | Eco-Friendly Architects in Chennai",
           "Eco-Friendly Architects & Renovation Specialists in Chennai who provide their Personal Touch to Architecture and our works.",
           body, extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
@@ -266,20 +307,21 @@ def page_philosophy():
          "02ac2d_befff980a2c24cde9fe266930adae20b~mv2.jpg", "responsive-architecture"),
     ]
     cards = "".join(
-        f'<article class="card"><a href="/post/{s}"><img src="{img(i,700)}" alt="{esc(t)}" loading="lazy"></a>'
+        f'<article class="card"><a href="/post/{s}">{pic(i,700,t,"(max-width:640px) 100vw, 330px")}</a>'
         f'<h2><a href="/post/{s}">{esc(t)}</a></h2><p>{esc(d)}</p></article>' for t, d, i, s in items)
-    write("/philosophy", layout("/philosophy", "Philosophy of Madras Terrace",
+    write("/philosophy", layout("/philosophy", "Our Philosophy: Eco-Friendly Architecture | Madras Terrace",
           "Sustainable, eco-friendly, responsive architecture. Form follows function. Architecture is an investment. Quality is an integral part.",
-          f'<section class="wrap"><div class="cards">{cards}</div></section>'))
+          f'<section class="wrap"><h1 class="sr">Our philosophy</h1><div class="cards">{cards}</div></section>'))
 
 def page_offerings():
     body = f"""<section class="wrap offer">
+<h1 class="sr">Our offerings</h1>
 <div class="row"><div><h2>Architecture</h2>
 <p>We believe in the evolution of<br><strong>3-Dimensional Spatial planning</strong><br>through modelling that addresses the<br>Architecture as a holistic part of the design rather than<br>a one just drafted on paper (with 2 Dimensions)</p>
 <p>And we ensure that the Architecture &amp; Design gets translated into executing of the project on a turnkey basis, right from approval till handover; therefore not just producing good designs but also making sure that the design gets implemented well.</p>
 <p><a class="more" href="/architecture">View More</a></p></div>
-<div class="imgs"><a href="/architecture"><img src="{img('02ac2d_88ce70bde55a433994441602bed7358a~mv2_d_2569_1600_s_2.jpg',700)}" alt="Architecture" loading="lazy"></a>
-<a href="/architecture"><img src="{img('02ac2d_d7a1bbf43d564bc5891e788c5fbb1a1f~mv2.jpg',600)}" alt="Architecture" loading="lazy"></a></div></div>
+<div class="imgs"><a href="/architecture">{pic("02ac2d_88ce70bde55a433994441602bed7358a~mv2_d_2569_1600_s_2.jpg",700,"Architecture project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a>
+<a href="/architecture">{pic("02ac2d_d7a1bbf43d564bc5891e788c5fbb1a1f~mv2.jpg",600,"Architecture project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a></div></div>
 <div class="row"><div><h2>Interior Design &amp; Execution</h2>
 <p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>
 <p><a class="more" href="/interiors">View More</a></p></div></div>
@@ -290,9 +332,9 @@ def page_offerings():
 <p>Whatever be the situation that some buildings encounter, it is possible to contribute to their correction as well as face-lift or for extending the life of the building.</p>
 <p>We have good expertise in it and have corrected many such issues - that has probably made us stronger in our Architecture &amp; Design as well.</p>
 <p><em>across multiple projects</em></p></div>
-<div class="imgs"><a href="/renovation"><img src="{img('02ac2d_991262c5ced8415aa1bf179ae6a8ce18~mv2_d_2362_2362_s_2.jpg',700)}" alt="Renovation" loading="lazy"></a></div></div>
+<div class="imgs"><a href="/renovation">{pic("02ac2d_991262c5ced8415aa1bf179ae6a8ce18~mv2_d_2362_2362_s_2.jpg",700,"Renovation project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a></div></div>
 </section>"""
-    write("/offerings", layout("/offerings", "OFFERINGS | Madras Terrace",
+    write("/offerings", layout("/offerings", "Architecture, Interiors & Renovation in Chennai | Madras Terrace",
           "Architecture, Interior Design & Execution and Renovation by Madras Terrace, Chennai, Tamil Nadu, South India.", body))
 
 ARCH = ["02ac2d_87deb0ed6ca14a138e82f494c0bcdefa~mv2_d_2560_1920_s_2.jpg", "02ac2d_059d670f19f045c192444949c4d57f15~mv2.jpg",
@@ -322,8 +364,8 @@ de1cc0efe49c4b93b58c51adb63492f5~mv2.jpeg 09b1bbebd9ac4a19b3acfcae21fac53c~mv2.j
 dcab99aefb414afd9378df3016ff0db7~mv2_d_1920_2560_s_2.jpg 473b9600040b441cbcd7246bb852fc1d~mv2_d_2048_1536_s_2.jpg 92fec6a225ac438e824a660363806e18~mv2_d_1600_1200_s_2.jpg""".split()
 INT = ["02ac2d_" + x for x in INT]
 
-def page_gallery(path, title, desc, ids):
-    write(path, layout(path, title, desc, f'<section class="wrap">{gallery(ids)}</section>', active="/offerings"))
+def page_gallery(path, title, desc, ids, heading, label):
+    write(path, layout(path, title, desc, f'<section class="wrap"><h1 class="sr">{heading}</h1>{gallery(ids, label)}</section>', active="/offerings"))
 
 def page_renovation():
     old = ["02ac2d_b85fef6e00354ba48e8de9e018f261f4~mv2_d_2592_1936_s_2.jpg", "02ac2d_2b15e2790ac04612b35ad0a80da7fae2~mv2_d_2592_1936_s_2.jpg"]
@@ -333,28 +375,29 @@ def page_renovation():
 <h3>Leaky Roofs, Wet Walls, Smelly Plumbing Lines, Patches under Bathrooms</h3>
 <p>Whatever be the situation that some buildings encounter, we are here to contribute to their correction as well as face-lift or for extending the life of the building. We have good expertise in it and have corrected many such issues - that has probably made us stronger in our Architecture &amp; Design as well as improved our Construction &amp; Execution techniques.</p>
 <p>Here is one good example of a building where we have transformed from the old to the new while retaining the structure.</p>
-<h3>Old</h3>{gallery(old)}<h3>New</h3>{gallery(new)}</section>"""
-    write("/renovation", layout("/renovation", "RENOVATION | Madras Terrace",
+<h3>Old</h3>{gallery(old, "Building before renovation")}<h3>New</h3>{gallery(new, "Same building after renovation")}</section>"""
+    write("/renovation", layout("/renovation", "Building Renovation & Repairs in Chennai | Madras Terrace",
           "Leaky roofs, wet walls, smelly plumbing lines, patches under bathrooms. Renovation by Madras Terrace, Chennai.", body, active="/offerings"))
 
 def page_projects():
-    write("/projects", layout("/projects", "PROJECTS | Madras Terrace",
-          "Projects by Madras Terrace Architects, Chennai.", '<section class="wrap"></section>'))
+    write("/projects", layout("/projects", "Projects | Madras Terrace Architects, Chennai",
+          "Projects by Madras Terrace Architects, Chennai.", '<section class="wrap"><h1 class="sr">Projects</h1></section>'))
 
 FORMS = {
-    "internship": ("INTERNSHIP | Madras Terrace", "Application for Internship at Madras Terrace Architects.", "1FAIpQLScJreWMVVbzecvnYw5dYJTdNdF_F6TSFg3aQsq5OLTBOBt5fA"),
-    "junior-architect": ("JUNIOR ARCHITECT | Madras Terrace", "Application for Junior Architect at Madras Terrace Architects.", "1FAIpQLScS3E6yo1bzIdGEgrmx5o_1EzEGJw8B9Ctqf3bp8C175gTNeg"),
-    "site-engineer": ("SITE ENGINEER | Madras Terrace", "Application for Site Engineer at Madras Terrace Architects.", "1FAIpQLSck7MGAt8iq85hZr4436h-DyvkJ8fr5J3JaQvYCriXj4MhUvw"),
+    "internship": ("Architecture Internship in Chennai | Madras Terrace", "Application for Internship at Madras Terrace Architects.", "1FAIpQLScJreWMVVbzecvnYw5dYJTdNdF_F6TSFg3aQsq5OLTBOBt5fA"),
+    "junior-architect": ("Junior Architect Job in Chennai | Madras Terrace", "Application for Junior Architect at Madras Terrace Architects.", "1FAIpQLScS3E6yo1bzIdGEgrmx5o_1EzEGJw8B9Ctqf3bp8C175gTNeg"),
+    "site-engineer": ("Site Engineer Job in Chennai | Madras Terrace", "Application for Site Engineer at Madras Terrace Architects.", "1FAIpQLSck7MGAt8iq85hZr4436h-DyvkJ8fr5J3JaQvYCriXj4MhUvw"),
 }
 
 def page_forms():
     for slug, (t, d, fid) in FORMS.items():
-        body = (f'<section class="wrap"><iframe class="gform" title="{esc(t)}" '
+        body = (f'<section class="wrap"><h1 class="sr">{esc(t.split(" | ")[0])}</h1><iframe class="gform" title="{esc(t)}" '
                 f'src="https://docs.google.com/forms/d/e/{fid}/viewform?embedded=true" loading="lazy">Loading…</iframe></section>')
         write("/" + slug, layout("/" + slug, t, d, body, active="/internship" if slug == "internship" else "/contact-us"))
 
 def page_contact():
     body = """<section class="wrap contact">
+<h1 class="sr">Contact Madras Terrace Architects</h1>
 <p><strong>Office:</strong><br>#702, Anna Salai<br>Mount Casa Blanca<br>Chennai 600 006</p>
 <p><strong>Mobile:</strong> <a href="tel:+917200090909">+91-72000-90909</a></p>
 <p>If you are seeking an Internship, please fill out <a href="/internship">this form</a>.</p>
@@ -362,12 +405,12 @@ def page_contact():
 <p>If you are looking for a Site Engineer opportunity, please fill out <a href="/site-engineer">this form</a>.</p>
 <p>In case of any other queries, please write to <a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a></p>
 </section>"""
-    write("/contact-us", layout("/contact-us", "CONTACT US | Madras Terrace",
+    write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))
 
 def card(p):
     im = first_image(p)
-    thumb = f'<a class="th" href="/post/{p["slug"]}"><img src="{img(im,600)}" alt="{esc(p["title"])}" loading="lazy"></a>' if im else ""
+    thumb = f'<a class="th" href="/post/{p["slug"]}">{pic(im,600,p["title"],"(max-width:760px) 100vw, 240px")}</a>' if im else ""
     return (f'<article class="post-card">{thumb}<div><p class="meta">{esc(p["author"])} · {fmt_date(p["date"])} · {esc(p["read"])}</p>'
             f'<h2><a href="/post/{p["slug"]}">{esc(p["title"])}</a></h2><p>{esc(excerpt(p))}</p></div></article>')
 
@@ -379,10 +422,10 @@ def feed_page(path, title, desc, posts, heading=None, active_cat=None):
     write(path, layout(path, title, desc, body, active="/explore"))
 
 def page_explore():
-    feed_page("/explore", "Explore | Madras Terrace",
+    feed_page("/explore", "Explore: Lessons from Our Architecture Projects | Madras Terrace",
               "Interesting Practical Experiences from our own Architecture Projects in construction, interiors and renovation across Chennai, Tamil Nadu, South India.", POSTS)
     for n, s in CATS:
-        feed_page(f"/explore/categories/{s}", f"{n} | Madras Terrace", f"{n} posts from Madras Terrace Architects, Chennai.",
+        feed_page(f"/explore/categories/{s}", f"{n} | Madras Terrace", f"{n} articles from Madras Terrace Architects, Chennai: practical lessons from real building projects.",
                   [p for p in POSTS if n in p["cats"]], heading=n, active_cat=s)
     tags = {}
     for p in POSTS:
@@ -409,9 +452,12 @@ def page_posts():
         ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"],
                          "author": {"@type": "Person", "name": p["author"]}, "datePublished": p["date"],
                          **({"dateModified": p["updated"]} if p.get("updated") else {}),
-                         "mainEntityOfPage": f"{SITE}/post/{p['slug']}", "publisher": {"@type": "Organization", "name": "Madras Terrace Architects"}})
-        write(f"/post/{p['slug']}", layout(f"/post/{p['slug']}", p.get("seo", p["title"]), d, body,
-              og_image=img(im, 1200) if im else None, active="/explore",
+                         "description": d, **({"image": img(im, 1200)} if im else {}),
+                         "mainEntityOfPage": f"{SITE}/post/{p['slug']}",
+                         "publisher": {"@type": "Organization", "@id": SITE + "/#business", "name": "Madras Terrace Architects",
+                                       "logo": {"@type": "ImageObject", "url": LOGO}}})
+        write(f"/post/{p['slug']}", layout(f"/post/{p['slug']}", p.get("seo", p["title"]) + " | Madras Terrace", d, body,
+              og_image=img(im, 1200) if im else None, active="/explore", og_type="article",
               extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
 def page_404():
@@ -449,7 +495,7 @@ strong,h1,h2,h3{font-weight:700}
 .top nav{display:flex;flex-wrap:wrap;gap:4px 28px}
 .top nav a{color:var(--red);text-decoration:none;text-transform:uppercase;font-size:15px;padding:12px 0 8px;border-top:3px solid transparent}
 .top nav a:hover{border-top-color:var(--red)}
-.top nav a[aria-current]{color:#aaa;border-top-color:#777}
+.top nav a[aria-current]{color:#767676;border-top-color:#777}
 .brand{display:inline-block;margin:22px 0 10px;font:400 clamp(15px,3.4vw,21px)/1 Michroma,Verdana,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .brand span{font-variant:small-caps;text-transform:none;font-size:1.05em}
 .hero{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;padding-top:34px;padding-bottom:34px}
@@ -487,7 +533,10 @@ strong,h1,h2,h3{font-weight:700}
 .feed{padding-top:24px;padding-bottom:50px}
 .feed .sub{margin:0;color:var(--mute)}
 .feed h1{margin:10px 0 0;font-size:32px}
-.sr{position:absolute;left:-9999px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-9999px;top:0;background:#fff;padding:10px 14px;z-index:10}
+.skip:focus{left:10px}
+a:focus-visible,iframe:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .cats{display:flex;flex-wrap:wrap;gap:8px 22px}
 .cats a{text-decoration:none;color:var(--mute);padding:4px 0;border-bottom:2px solid transparent}
 .cats a[aria-current]{color:var(--ink);border-bottom-color:var(--red)}
@@ -532,8 +581,12 @@ def main():
     import hashlib
     CSS_VER = hashlib.sha1(CSS.encode()).hexdigest()[:8]
     page_home(); page_philosophy(); page_offerings()
-    page_gallery("/architecture", "ARCHITECTURE | Madras Terrace", "Architecture projects by Madras Terrace, Chennai.", ARCH)
-    page_gallery("/interiors", "INTERIORS | Madras Terrace", "Interior design projects by Madras Terrace, Chennai.", INT)
+    page_gallery("/architecture", "Architecture Projects in Chennai | Madras Terrace",
+                 "Houses, commercial buildings and institutions designed by Madras Terrace Architects, Chennai.", ARCH,
+                 "Architecture projects", "Architecture project by Madras Terrace")
+    page_gallery("/interiors", "Interior Design Projects in Chennai | Madras Terrace",
+                 "Interior design and execution for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
+                 "Interior design projects", "Interior design by Madras Terrace")
     page_renovation(); page_projects(); page_forms(); page_contact()
     tags = page_explore(); page_posts(); page_404(); sitemap(tags)
     n = sum(len(f) for _, _, f in os.walk(OUT))

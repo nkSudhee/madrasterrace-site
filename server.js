@@ -1,9 +1,11 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const compression = require('compression');
 const PUB = path.join(__dirname, 'public');
 const app = express();
 app.disable('x-powered-by');
+app.use(compression());
 app.use((req, res, next) => {
   // canonical host: www
   const h = (req.headers.host || '').toLowerCase();
@@ -12,7 +14,11 @@ app.use((req, res, next) => {
 });
 // Browsers ask for /favicon.ico on their own; send them to the hotlinked Wix favicon.
 app.get('/favicon.ico', (req, res) => res.redirect(301, 'https://static.wixstatic.com/media/02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png/v1/fill/w_32,h_32/favicon.png'));
-app.use(express.static(PUB, { index: false, redirect: false, maxAge: '1h' }));
+app.use(express.static(PUB, {
+  index: false, redirect: false, maxAge: '1h',
+  // style.css is linked with ?v=<hash>, so it can be cached for a year
+  setHeaders: (res, f) => { if (f.endsWith('.css')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
+}));
 app.use((req, res) => {
   let p = decodeURIComponent(req.path).replace(/\/+$/, '') || '/';
   const f = path.join(PUB, p, 'index.html');

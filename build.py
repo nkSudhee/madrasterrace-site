@@ -425,8 +425,8 @@ def page_renovation():
 <p>Whatever be the situation that some buildings encounter, we are here to contribute to their correction as well as face-lift or for extending the life of the building. We have good expertise in it and have corrected many such issues - that has probably made us stronger in our Architecture &amp; Design as well as improved our Construction &amp; Execution techniques.</p>
 <p>Here is one good example of a building where we have transformed from the old to the new while retaining the structure.</p>
 <h3>Old</h3>{gallery(old, "Building before renovation")}<h3>New</h3>{gallery(new, "Same building after renovation")}</section>"""
-    write("/renovation", layout("/renovation", "Building Renovation & Repairs in Chennai | Madras Terrace",
-          "Leaky roofs, wet walls, smelly plumbing lines, patches under bathrooms. Renovation by Madras Terrace, Chennai.", body, active="/offerings"))
+    write("/renovation", layout("/renovation", "Renovation Architects in Chennai: Repairs & Face-lifts | Madras Terrace",
+          "Renovation architects in Chennai for leaky roofs, wet walls, smelly plumbing lines and patches under bathrooms: repair, face-lift and longer life for old buildings.", body, active="/offerings"))
 
 def page_projects():
     write("/projects", layout("/projects", "Projects | Madras Terrace Architects, Chennai",

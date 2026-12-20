@@ -31,10 +31,42 @@ const staticOpts = {
 };
 const serveLive = express.static(LIVE, staticOpts), serveStage = express.static(STAGE, staticOpts);
 app.use((req, res, next) => (req.pub === LIVE ? serveLive : serveStage)(req, res, next));
+// Old Wix addresses that may still be in Google or in links from other sites.
+// Send them (301, permanent) to the page that holds the same content now.
+const POSTS = fs.readdirSync(path.join(LIVE, 'post'));
+const words = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w.length > 2);
+function closestPost(oldSlug) {
+  const want = new Set(words(oldSlug));
+  let best = null, score = 0;
+  for (const p of POSTS) {
+    const have = words(p), hit = have.filter(w => want.has(w)).length;
+    const s = hit / Math.max(want.size, have.length);
+    if (s > score) { best = p; score = s; }
+  }
+  return score >= 0.5 ? best : null;
+}
+function legacyRedirect(p) {
+  let m;
+  // Wix's older blog address: /single-post/2018/09/28/What-is-Eco-Friendly-Architecture
+  if ((m = p.match(/^\/single-post\/(?:\d{4}\/\d{2}\/\d{2}\/)?([^/]+)$/))) {
+    const hit = closestPost(m[1]);
+    return hit ? '/post/' + hit : '/explore';
+  }
+  if (/^\/blog(\/.*)?$/.test(p)) return '/explore';
+  // Wix list pages: /explore/page/2, /explore/categories/renovation/page/2, /explore/hashtags/x
+  if ((m = p.match(/^(\/explore(?:\/(?:categories|tags)\/[^/]+)?)\/page\/\d+$/))) return m[1];
+  if ((m = p.match(/^\/explore\/hashtags\/([^/]+)$/))) return '/explore/tags/' + m[1].toLowerCase();
+  return null;
+}
 app.use((req, res) => {
   let p = decodeURIComponent(req.path).replace(/\/+$/, '') || '/';
   const f = path.join(req.pub, p, 'index.html');
   if (f.startsWith(req.pub) && fs.existsSync(f)) return res.sendFile(f);
+  // Wix addresses were not case-sensitive: /Contact-Us -> /contact-us
+  const lower = p.toLowerCase();
+  if (lower !== p && fs.existsSync(path.join(req.pub, lower, 'index.html'))) return res.redirect(301, lower);
+  const to = legacyRedirect(lower);
+  if (to && fs.existsSync(path.join(req.pub, to, 'index.html'))) return res.redirect(301, to);
   res.status(404).sendFile(path.join(req.pub, '404.html'));
 });
 app.listen(process.env.PORT || 3000, () => console.log('up'));

@@ -6,6 +6,27 @@ document.addEventListener('DOMContentLoaded', function () {
     btn.setAttribute('aria-expanded', open);
     btn.textContent = open ? 'Close' : 'Menu';
   });
+  // Phones: header slides away while scrolling down and comes back on any scroll up.
+  // Back-to-top button appears once the page has been scrolled a screen or so.
+  var toTop = document.querySelector('.totop'), lastY = window.scrollY, ticking = false;
+  function onScroll() {
+    var y = window.scrollY;
+    if (top) {
+      var hide = y > lastY && y > 120 && !top.classList.contains('open');
+      top.classList.toggle('hide', hide);
+      top.classList.toggle('scrolled', y > 10);
+    }
+    if (toTop) toTop.classList.toggle('show', y > 700);
+    lastY = y; ticking = false;
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  if (toTop) toTop.addEventListener('click', function (e) {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    var first = document.querySelector('.brand'); if (first) first.focus({ preventScroll: true });
+  });
   // Photo viewer for galleries: tap a photo, then swipe, use arrows, or press Esc
   var links = [].slice.call(document.querySelectorAll('.gallery a'));
   if (!links.length || !window.HTMLDialogElement) return;

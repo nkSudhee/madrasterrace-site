@@ -166,6 +166,7 @@ def render_body(md):
     flush()
     return "\n".join(out)
 
+MAPS = "https://maps.app.goo.gl/c93ZteQj8iqc13qB7"  # Madras Terrace's Google Maps / Business Profile listing
 LOGO = img("02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png", 600)
 BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
@@ -177,6 +178,7 @@ BUSINESS = {
     "address": {"@type": "PostalAddress", "streetAddress": "#702, Anna Salai, Mount Casa Blanca",
                 "addressLocality": "Chennai", "addressRegion": "Tamil Nadu", "postalCode": "600006", "addressCountry": "IN"},
     "areaServed": {"@type": "City", "name": "Chennai"},
+    "hasMap": MAPS, "sameAs": [MAPS],
     "knowsAbout": ["Residential architecture", "Sustainable architecture", "Interior design", "Building renovation",
                    "Green building", "Water management"],
     "memberOf": {"@type": "Organization", "name": "Indian Green Building Council"},
@@ -446,7 +448,7 @@ def page_contact():
 <iframe class="map" title="Map: Madras Terrace office, Mount Casa Blanca, Anna Salai, Chennai" loading="lazy"
  referrerpolicy="no-referrer-when-downgrade"
  src="https://www.google.com/maps?q=Mount+Casa+Blanca,+Anna+Salai,+Chennai+600006&amp;output=embed"></iframe>
-<p><a href="https://www.google.com/maps/search/?api=1&amp;query=Mount+Casa+Blanca%2C+Anna+Salai%2C+Chennai+600006" rel="noopener">Open in Google Maps</a></p>
+<p><a href="https://maps.app.goo.gl/c93ZteQj8iqc13qB7" rel="noopener">See us on Google Maps</a> for directions and reviews.</p>
 </section>"""
     write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))

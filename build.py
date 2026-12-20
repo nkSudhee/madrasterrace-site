@@ -356,37 +356,33 @@ def page_philosophy():
           f'<section class="wrap"><h1 class="sr">Our philosophy</h1><div class="cards">{cards}</div></section>'))
 
 def page_offerings():
-    body = f"""<section class="wrap offer">
-<h1 class="sr">Our offerings</h1>
-<div class="row"><div><h2>Eco-Friendly Architecture</h2>
-<p>We believe in the evolution of<br><strong>3-Dimensional Spatial planning</strong><br>through modelling that addresses the<br>Architecture as a holistic part of the design rather than<br>a one just drafted on paper (with 2 Dimensions)</p>
-<p>And we ensure that the Architecture &amp; Design gets translated into executing of the project on a turnkey basis, right from approval till handover; therefore not just producing good designs but also making sure that the design gets implemented well.</p>
-<p><a class="more" href="/architecture">View More</a></p></div>
-<div class="imgs"><a href="/architecture">{pic("02ac2d_88ce70bde55a433994441602bed7358a~mv2_d_2569_1600_s_2.jpg",700,"Architecture project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a>
-<a href="/architecture">{pic("02ac2d_d7a1bbf43d564bc5891e788c5fbb1a1f~mv2.jpg",600,"Architecture project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a></div></div>
-<div class="row"><div><h2>Renovation</h2>
-<p><a class="more" href="/renovation">Read More</a></p>
-<h3>Renovation is actually Sustainability</h3>
-<p>It is good for the environment and good for the pocket too. A lot of environmental resources go into demolition and reconstruction. And good renovation is generally possible in 20-40% of the cost of construction.</p>
-<p>Whatever be the situation that some buildings encounter, it is possible to contribute to their correction as well as face-lift or for extending the life of the building.</p>
-<p>We have good expertise in it and have corrected many such issues - that has probably made us stronger in our Architecture &amp; Design as well.</p>
-<p><em>across multiple projects</em></p></div>
-<div class="imgs"><a href="/renovation">{pic("02ac2d_991262c5ced8415aa1bf179ae6a8ce18~mv2_d_2362_2362_s_2.jpg",700,"Renovation project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a></div></div>
-<div class="row"><div><h2>Interior Design</h2>
-<p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>
-<p><a class="more" href="/interiors">View More</a></p></div></div>
-<div class="row"><div><h2>Water-Sensitive Urban Design</h2>
-<p>Chennai swings between floods and droughts. Through <a href="https://www.cityof1000tanks.org/">City of 1000 Tanks</a> and the Water as Leverage programme, we design <strong>blue-green infrastructure</strong> that uses tanks, wetlands and plants to collect, clean and recharge water, rather than draining it away.</p>
-<p>Our work ranges from house-level grey water systems to nature-based wastewater treatment in government schools and the eco-restoration of a water body.</p>
-<ul class="links">
-<li><a href="/post/water-as-leverage">Water as Leverage</a></li>
-<li><a href="/post/govt-schools-with-nbs">Government schools pilot circular water management with nature-based solutions</a></li>
-<li><a href="/post/water-balance-pilot">Water as Leverage demonstration</a></li>
-<li><a href="/post/eco-restoration-of-a-water-body">Eco-restoration of a water body</a></li>
-<li><a href="/post/grey-water">Grey water treatment</a></li>
-</ul></div>
-<div class="imgs"><a href="/post/water-as-leverage">{pic("02ac2d_2107af149e0441089dd32975c2ef07f2~mv2.png",700,"Water as Leverage: blue-green infrastructure for Chennai","(max-width:760px) 100vw, 500px")}</a></div></div>
-</section>"""
+    S = "(max-width:760px) 100vw, 500px"
+    def row(title, href, photos, text, sub=""):
+        # Phone order (Sudhee): title, photos, text, Read more. Desktop: photos on the right.
+        ims = "".join(f'<a href="{href}">{pic(i, w, alt, S)}</a>' for i, w, alt in photos)
+        h3 = f"<h3>{sub}</h3>" if sub else ""
+        return (f'<div class="row"><div class="hd"><h2>{title}</h2>{h3}</div><div class="imgs">{ims}</div>'
+                f'<div class="tx">{text}<p><a class="more" href="{href}">Read more</a></p></div></div>')
+    body = '<section class="wrap offer">\n<h1 class="sr">Our offerings</h1>\n' + "\n".join([
+        row("Eco-Friendly Architecture", "/architecture",
+            [("02ac2d_88ce70bde55a433994441602bed7358a~mv2_d_2569_1600_s_2.jpg", 700, "Architecture project by Madras Terrace"),
+             ("02ac2d_d7a1bbf43d564bc5891e788c5fbb1a1f~mv2.jpg", 600, "Architecture project by Madras Terrace")],
+            "<p>We believe in the evolution of<br><strong>3-Dimensional Spatial planning</strong><br>through modelling that addresses the<br>Architecture as a holistic part of the design rather than<br>a one just drafted on paper (with 2 Dimensions)</p>\n"
+            "<p>And we ensure that the Architecture &amp; Design gets translated into executing of the project on a turnkey basis, right from approval till handover; therefore not just producing good designs but also making sure that the design gets implemented well.</p>"),
+        row("Renovation", "/renovation",
+            [("02ac2d_991262c5ced8415aa1bf179ae6a8ce18~mv2_d_2362_2362_s_2.jpg", 700, "Renovation project by Madras Terrace")],
+            "<p>It is good for the environment and good for the pocket too. A lot of environmental resources go into demolition and reconstruction. And good renovation is generally possible in 20-40% of the cost of construction.</p>\n"
+            "<p>Whatever be the situation that some buildings encounter, it is possible to contribute to their correction as well as face-lift or for extending the life of the building.</p>\n"
+            "<p>We have good expertise in it and have corrected many such issues - that has probably made us stronger in our Architecture &amp; Design as well, across multiple projects.</p>",
+            "Renovation is actually Sustainability"),
+        row("Interior Design", "/interiors",
+            [(INT[0], 600, "Interior design by Madras Terrace"), (INT[1], 600, "Interior design by Madras Terrace")],
+            "<p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>"),
+        row("Water-Sensitive Urban Design", "/post/water-as-leverage",
+            [("02ac2d_2107af149e0441089dd32975c2ef07f2~mv2.png", 700, "Water as Leverage: blue-green infrastructure for Chennai")],
+            "<p>Chennai swings between floods and droughts. Through City of 1000 Tanks and the Water as Leverage programme, we design <strong>blue-green infrastructure</strong> that uses tanks, wetlands and plants to collect, clean and recharge water, rather than draining it away.</p>\n"
+            "<p>Our work ranges from house-level grey water systems to nature-based wastewater treatment in government schools and the eco-restoration of a water body.</p>"),
+    ]) + "\n</section>"
     write("/offerings", layout("/offerings", "Eco-Friendly Architecture, Renovation & Interiors in Chennai | Madras Terrace",
           "Eco-friendly architecture, renovation, interior design and water-sensitive urban design by Madras Terrace Architects, Chennai, Tamil Nadu, South India.", body))
 
@@ -632,6 +628,9 @@ strong,h1,h2,h3{font-weight:700}
 .hero-photo img{width:100%;height:auto}
 .tag{margin:0;font-size:clamp(24px,3.6vw,34px);line-height:1.25;font-weight:300;max-width:16em}
 .logos{display:flex;gap:26px;align-items:center}
+.logos img{min-width:0}
+main a{overflow-wrap:anywhere}
+.post table{display:block;overflow-x:auto}
 .split{display:grid;grid-template-columns:1fr 1.15fr}
 .split .green{background:var(--green);display:flex;align-items:center;padding:34px 7vw 34px max(20px,calc((100vw - 1040px)/2 + 20px))}
 .split .green h2{font-size:clamp(22px,2.6vw,30px);line-height:1.2;color:#666;margin:0}
@@ -650,10 +649,13 @@ strong,h1,h2,h3{font-weight:700}
 .cards{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));padding:30px 0}
 .card h2{font-size:22px;margin:12px 0 6px}
 .card img{width:100%;aspect-ratio:4/3;object-fit:cover}
-.offer .row{display:grid;grid-template-columns:1fr 1fr;gap:34px;padding:34px 0;border-bottom:1px solid var(--line)}
+.offer .row{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"hd imgs" "tx imgs";grid-template-rows:auto 1fr;column-gap:34px;padding:34px 0;border-bottom:1px solid var(--line)}
+.offer .hd{grid-area:hd}.offer .imgs{grid-area:imgs}.offer .tx{grid-area:tx}
+.offer .row>*,.hero>*{min-width:0}
+.offer .hd h3{margin:0 0 12px}
 .offer h2{font-size:28px;margin:0 0 12px}
 .offer h3{margin:18px 0 8px}
-.offer .imgs{display:grid;gap:14px}
+.offer .imgs{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .more{font-weight:700;color:var(--red)}
 .offer .links{padding-left:20px;margin:0 0 10px}
 .offer .links li{margin:0 0 6px}
@@ -723,7 +725,7 @@ th{background:#f4f4f4}
 .lb .nx{right:0;top:50%;transform:translateY(-50%)}
 .lb .ct{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:15px;color:#ccc}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
-@media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr;grid-template-areas:"title" "meta" "th" "ex" "more";grid-template-rows:none}
+@media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:minmax(0,1fr);grid-template-areas:"hd" "imgs" "tx";grid-template-rows:none}.offer .imgs{margin-bottom:18px}.post-card{grid-template-columns:1fr;grid-template-areas:"title" "meta" "th" "ex" "more";grid-template-rows:none}
  .post-card .th{margin:0 0 12px}
  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px;
   position:sticky;top:0;z-index:20;background:#fff;transition:transform .25s,box-shadow .25s}

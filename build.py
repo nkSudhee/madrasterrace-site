@@ -11,8 +11,10 @@ YEAR = datetime.date.today().year
 STAGING = os.environ.get("STAGING") == "1"  # noindex copy for review
 WIX = "https://static.wixstatic.com/media/"
 # Photos: copied once from Wix into Cloudinary (scripts/cloudinary_sync.py), then served from there.
-# Leave CLOUDINARY_CLOUD empty to keep serving them from Wix.
-CLOUDINARY_CLOUD = os.environ.get("CLOUDINARY_CLOUD", "")
+CLOUDINARY_DEFAULT_CLOUD = "dwewpcupp"  # Madras Terrace's Cloudinary account (not secret)
+# Set USE_CLOUDINARY = True once scripts/cloudinary_sync.py has copied the photos.
+USE_CLOUDINARY = False
+CLOUDINARY_CLOUD = os.environ.get("CLOUDINARY_CLOUD", CLOUDINARY_DEFAULT_CLOUD if USE_CLOUDINARY else "")
 CLOUDINARY_FOLDER = "madrasterrace"
 FAVICON_ID = "02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png"
 USED_IMAGES = set()  # every Wix media id the site uses (read by the Cloudinary sync script)

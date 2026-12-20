@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Copy every photo the site uses from Wix into Cloudinary (one-time, safe to re-run).
 
-Needs CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name> in the environment
-(a GitHub Actions secret). Cloudinary fetches each original straight from Wix, so nothing
+Needs CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the environment (GitHub Actions secrets). Cloudinary fetches each original straight from Wix, so nothing
 is downloaded here. Photos already in Cloudinary are left as they are.
 """
 import hashlib, json, os, sys, time, urllib.error, urllib.parse, urllib.request
@@ -10,8 +9,9 @@ import hashlib, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import build  # noqa: E402
 
-url = urllib.parse.urlparse(os.environ["CLOUDINARY_URL"].removeprefix("CLOUDINARY_URL="))
-KEY, SECRET, CLOUD = urllib.parse.unquote(url.username), urllib.parse.unquote(url.password), url.hostname
+CLOUD = os.environ.get("CLOUDINARY_CLOUD") or build.CLOUDINARY_DEFAULT_CLOUD
+KEY = os.environ["CLOUDINARY_API_KEY"].strip()
+SECRET = os.environ["CLOUDINARY_API_SECRET"].strip()
 
 build.CLOUDINARY_CLOUD = ""  # build with Wix URLs, just to collect the ids in use
 build.main()

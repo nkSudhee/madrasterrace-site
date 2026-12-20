@@ -172,8 +172,9 @@ BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
     "name": "Madras Terrace Architects", "alternateName": "Madras Terrace", "url": SITE,
     "logo": LOGO, "image": img("02ac2d_6da57e141fc74a30852973e3ce26c690~mv2_d_4961_3508_s_4_2.jpg", 1200),
-    "description": "Eco-friendly architects and renovation specialists in Chennai: eco-friendly architecture, "
-                   "renovation and interior design.",
+    "description": "Eco-friendly architecture practice and renovation specialists in Chennai. Houses/homes and "
+                   "commercial buildings that stay naturally cool and bright, reuse waste water, harvest rain water "
+                   "and solar/wind; renovation of leaky roofs, wet walls and old houses.",
     "email": "info@MadrasTerrace.com", "telephone": "+91-72000-90909",
     "address": {"@type": "PostalAddress", "streetAddress": "#702, Anna Salai, Mount Casa Blanca",
                 "addressLocality": "Chennai", "addressRegion": "Tamil Nadu", "postalCode": "600006", "addressCountry": "IN"},
@@ -313,6 +314,8 @@ def page_home():
 <section class="split">
 <div class="green"><h2>Core Principles:<br>Green &amp; Sustainable<br>Good Design<br>Quality in Execution<br>Eco-Friendly Environment<br>Enjoyable Living Experience</h2></div>
 <div class="blue">
+<p><strong>Madras Terrace Architects is an Eco-Friendly Architecture practice in Chennai.</strong> We design houses/homes and commercial buildings that stay naturally cool and bright, reuse waste water, harvest rain water &amp; solar/wind and even give old materials a second life.</p>
+<p>We are <strong>Renovation Specialists</strong>. Leaky roofs, wet walls, bathroom leaks or a tired old house: we find the cause, fix it and give the building a new life, often for far less than rebuilding.</p>
 <p>We specialize in Architecture &amp; Design but also manage the project execution that ranges right from approval until handover &amp; beyond; therefore <strong>making sure that the design &amp; detailing get implemented well</strong>.</p>
 <p>We simply <strong>Love Designing Houses</strong> because it brings out the best in our creativity, but we have used the same personal touch to design Commercial buildings, Schools &amp; Colleges, Art Exhibitions, or just Interiors for Apartments.</p>
 <p>We are also deeply involved in <strong>Redesigning Water Management in Chennai</strong> through an initiative called Water as Leverage executed along with a consortium of experts called <a href="https://www.cityof1000tanks.org/">City of 1000 Tanks</a>.</p>
@@ -336,7 +339,7 @@ def page_home():
     ld = json.dumps([BUSINESS, {"@context": "https://schema.org", "@type": "WebSite", "name": "Madras Terrace Architects",
                                 "url": SITE, "publisher": {"@id": SITE + "/#business"}}])
     write("/", layout("/", "Madras Terrace | Eco-Friendly Architects & Renovation Specialists, Chennai",
-          "Eco-Friendly Architects & Renovation Specialists in Chennai who provide their Personal Touch to Architecture and our works.",
+          "Eco-friendly architects and renovation specialists in Chennai: naturally cool, bright homes and buildings, water reuse, and new life for old houses.",
           body, extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
 def page_philosophy():

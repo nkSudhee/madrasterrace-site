@@ -42,6 +42,8 @@ strong,h1,h2,h3{font-weight:700}
 .offer h3{margin:18px 0 8px}
 .offer .imgs{display:grid;gap:14px}
 .more{font-weight:700;color:var(--red)}
+.offer .links{padding-left:20px;margin:0 0 10px}
+.offer .links li{margin:0 0 6px}
 .gallery{columns:3 260px;column-gap:14px;padding:24px 0}
 .gallery a{display:block;break-inside:avoid;margin:0 0 14px}
 .reno h1{font-size:34px;margin:30px 0 6px}

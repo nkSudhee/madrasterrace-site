@@ -1,15 +1,19 @@
 # Railway builds with this file automatically.
-# STAGING defaults to 1 (noindex everywhere, robots.txt blocks all, no sitemap).
-# For the live site set the Railway service variable STAGING=0 and redeploy.
+# The image holds two builds of the site:
+#   public          live copy (indexable, sitemap) - served only to www.madrasterrace.com
+#   public-staging  noindex copy, robots.txt blocks all - served to every other host
+#                   (new.madrasterrace.in, *.up.railway.app)
+# server.js picks one by the Host header, so one Railway service can serve both.
 
 FROM python:3.12-slim AS build
-ARG STAGING=1
 WORKDIR /src
 COPY build.py ./
 COPY content ./content
 COPY static ./static
-RUN STAGING=$STAGING python3 build.py \
- && if [ "$STAGING" = "1" ]; then grep -rL noindex public --include=*.html | (! grep .) ; fi
+RUN STAGING=1 OUT_DIR=/src/public-staging python3 build.py \
+ && grep -rL noindex public-staging --include=*.html | (! grep .) \
+ && STAGING=0 python3 build.py \
+ && ! grep -rl noindex public --include=*.html
 
 FROM node:22-slim
 ENV NODE_ENV=production
@@ -18,4 +22,5 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server.js ./
 COPY --from=build /src/public ./public
+COPY --from=build /src/public-staging ./public-staging
 CMD ["node", "server.js"]

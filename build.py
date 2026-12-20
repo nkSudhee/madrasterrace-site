@@ -5,7 +5,7 @@ Same URLs as the old Wix site. Run: python3 build.py
 import html, os, re, shutil, datetime, json
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, "public")
+OUT = os.environ.get("OUT_DIR") or os.path.join(ROOT, "public")
 SITE = "https://www.madrasterrace.com"
 YEAR = datetime.date.today().year
 STAGING = os.environ.get("STAGING") == "1"  # noindex copy for review

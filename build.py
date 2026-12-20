@@ -28,7 +28,7 @@ def public_id(i):
     return CLOUDINARY_FOLDER + "/" + re.sub(r"[^A-Za-z0-9_-]", "_", i.rsplit(".", 1)[0])
 
 # Photos stored in static/img as <name>-<width>.jpg (not on Wix). Use them as "local:<name>".
-LOCAL = {"green-architecture": (1536, 1024), "eco-friendly-house": (2448, 3264)}
+LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), "eco-friendly-house": (2448, 3264)}
 LOCAL_WIDTHS = (480, 800, 1200)
 
 def img(i, w=900, square=False):

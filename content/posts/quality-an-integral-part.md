@@ -9,7 +9,7 @@ cats: Philosophy
 ---
 What would one be willing to pay to avoid a leaking bathroom, a smelly drain outlet, an eroding paint? Do these come with a cost? Absolutely, but with related benefits – thus making Quality as cost already paid for.
 
-![Quality an Integral Part](02ac2d_a6472d26f59b458eb8e3f791228eb265~mv2.jpg)
+![From the old paradigm of time, cost and quality to human satisfaction, with minimal environmental impact and minimal consumption of matter and energy](local:human-satisfaction)
 
 Rework costs in construction is high; checking, double-checking will bring down the cost of rework. Plinth height to suit future Road Height, Straight Walls, Plumbing line (esp. Duct line positioning), sufficient Electrical points – each one requires the trained careful eye to catch them early and avoid rework. But that only comes with maturity of the Architect and the team.
 

@@ -135,6 +135,7 @@ def render_body(md):
     flush()
     return "\n".join(out)
 
+LEAD = "02ac2d_6da57e141fc74a30852973e3ce26c690~mv2_d_4961_3508_s_4_2.jpg"  # same photo as the share image
 LOGO = img("02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png", 600)
 BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
@@ -209,12 +210,15 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&text=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css?v={CSS_VER}">
+<script>document.documentElement.className+=" js"</script>
+<script src="/site.js?v={CSS_VER}" defer></script>
 {extra_head}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-<nav aria-label="Main">{nav}</nav>
+<button class="menu-btn" type="button" aria-expanded="false" aria-controls="mainnav">Menu</button>
+<nav id="mainnav" aria-label="Main">{nav}</nav>
 <a class="brand" href="/">Madras Terrace <span>Architects</span></a>
 </header>
 <main id="main">
@@ -263,10 +267,11 @@ def page_home():
         "".join(pic(i, 900, f"{plain(html.unescape(h))}, photo {k}", "(max-width:600px) 100vw, 500px") for k, i in enumerate(ids, 1)) + "</div></section>"
         for h, ids in prof)
     body = f"""
+<div class="wrap lead-photo">{pic(LEAD, 1600, "A Madras Terrace project, Chennai", "(max-width:1040px) 100vw, 1000px", lazy=False)}</div>
 <section class="wrap hero">
 <h1 class="sr">Madras Terrace Architects, Chennai</h1>
 <p class="tag">We provide a <strong>Personal Touch</strong> to Architecture and our works.</p>
-<div class="logos"><img src="{img('02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png',500)}" alt="Madras Terrace logo" width="250" height="149" fetchpriority="high"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
+<div class="logos"><img src="{img('02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png',500)}" alt="Madras Terrace logo" width="250" height="149"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
 </section>
 <section class="split">
 <div class="green"><h2>Core Principles:<br>Green &amp; Sustainable<br>Good Design<br>Quality in Execution<br>Eco-Friendly Environment<br>Enjoyable Living Experience</h2></div>
@@ -404,6 +409,10 @@ def page_contact():
 <p>If you are looking for a Junior Architect opportunity, please fill out <a href="/junior-architect">this form</a>.</p>
 <p>If you are looking for a Site Engineer opportunity, please fill out <a href="/site-engineer">this form</a>.</p>
 <p>In case of any other queries, please write to <a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a></p>
+<iframe class="map" title="Map: Madras Terrace office, Mount Casa Blanca, Anna Salai, Chennai" loading="lazy"
+ referrerpolicy="no-referrer-when-downgrade"
+ src="https://www.google.com/maps?q=Mount+Casa+Blanca,+Anna+Salai,+Chennai+600006&amp;output=embed"></iframe>
+<p><a href="https://www.google.com/maps/search/?api=1&amp;query=Mount+Casa+Blanca%2C+Anna+Salai%2C+Chennai+600006" rel="noopener">Open in Google Maps</a></p>
 </section>"""
     write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))
@@ -466,7 +475,7 @@ def page_404():
         '<section class="wrap"><h1>Page not found</h1><p>Try the <a href="/">home page</a> or <a href="/explore">Explore</a>.</p></section>'))
 
 def sitemap(tags):
-    urls = ["/", "/philosophy", "/explore", "/offerings", "/architecture", "/interiors", "/renovation", "/projects",
+    urls = ["/", "/philosophy", "/explore", "/offerings", "/architecture", "/interiors", "/renovation",
             "/internship", "/junior-architect", "/site-engineer", "/contact-us"]
     urls += [f"/explore/categories/{s}" for _, s in CATS] + [f"/explore/tags/{slugify(t)}" for t in tags]
     today = datetime.date.today().isoformat()
@@ -481,6 +490,54 @@ def sitemap(tags):
         return
     open(os.path.join(OUT, "sitemap.xml"), "w").write("\n".join(xml))
     open(os.path.join(OUT, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
+
+JS = r"""
+document.addEventListener('DOMContentLoaded', function () {
+  // Phone menu
+  var top = document.querySelector('.top'), btn = document.querySelector('.menu-btn');
+  if (btn) btn.addEventListener('click', function () {
+    var open = top.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open);
+    btn.textContent = open ? 'Close' : 'Menu';
+  });
+  // Photo viewer for galleries: tap a photo, then swipe, use arrows, or press Esc
+  var links = [].slice.call(document.querySelectorAll('.gallery a'));
+  if (!links.length || !window.HTMLDialogElement) return;
+  var d = document.createElement('dialog');
+  d.className = 'lb';
+  d.setAttribute('aria-label', 'Photo viewer');
+  d.innerHTML = '<img alt=""><button class="pv" aria-label="Previous photo">&#8249;</button>' +
+    '<button class="nx" aria-label="Next photo">&#8250;</button><button class="x" aria-label="Close">&times;</button><p class="ct"></p>';
+  document.body.appendChild(d);
+  var im = d.querySelector('img'), ct = d.querySelector('.ct'), i = 0;
+  function show(n) {
+    i = (n + links.length) % links.length;
+    var a = links[i], t = a.querySelector('img');
+    im.src = a.href; im.alt = t ? t.alt : '';
+    ct.textContent = (i + 1) + ' / ' + links.length;
+    var nx = new Image(); nx.src = links[(i + 1) % links.length].href;
+  }
+  links.forEach(function (a, n) {
+    a.addEventListener('click', function (e) { e.preventDefault(); show(n); d.showModal(); });
+  });
+  d.querySelector('.pv').onclick = function () { show(i - 1); };
+  d.querySelector('.nx').onclick = function () { show(i + 1); };
+  d.querySelector('.x').onclick = function () { d.close(); };
+  d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+  d.addEventListener('close', function () { im.removeAttribute('src'); links[i].focus(); });
+  d.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') show(i - 1);
+    if (e.key === 'ArrowRight') show(i + 1);
+  });
+  var x0 = null;
+  d.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  d.addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1));
+  });
+});
+"""
 
 CSS = """
 :root{--red:#9b1c1c;--green:#d5e6a0;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e5e5e5}
@@ -567,8 +624,29 @@ th{background:#f4f4f4}
 .related{margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
+.menu-btn{display:none}
+.lead-photo{padding-top:18px}
+.lead-photo img{width:100%;aspect-ratio:16/7;object-fit:cover}
+.map{width:100%;height:360px;border:0;margin:6px 0 8px}
+.lb{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:rgba(0,0,0,.92);color:#fff}
+.lb::backdrop{background:rgba(0,0,0,.92)}
+.lb img{position:absolute;inset:0;margin:auto;max-width:94vw;max-height:84vh;width:auto;height:auto;object-fit:contain;touch-action:pan-y}
+.lb button{position:absolute;background:none;border:0;color:#fff;font:300 44px/1 sans-serif;padding:14px 18px;cursor:pointer}
+.lb .x{top:4px;right:6px;font-size:40px}
+.lb .pv{left:0;top:50%;transform:translateY(-50%)}
+.lb .nx{right:0;top:50%;transform:translateY(-50%)}
+.lb .ct{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:15px;color:#ccc}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
-@media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr}.top nav{gap:2px 18px}}
+@media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr}
+ .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px}
+ .brand{order:1;margin:14px 0}
+ .menu-btn{order:2;display:block;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
+ .top nav{order:3;width:100%;flex-direction:column;gap:0;padding-bottom:8px}
+ .js .top nav{display:none}
+ .js .top.open nav{display:flex}
+ .top nav a{border-top:0;border-bottom:1px solid var(--line);padding:13px 0}
+ .lead-photo{padding-left:0;padding-right:0;padding-top:0}
+ .lead-photo img{aspect-ratio:4/3}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
@@ -577,9 +655,10 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(OUT)
     open(os.path.join(OUT, "style.css"), "w").write(CSS.strip() + "\n")
+    open(os.path.join(OUT, "site.js"), "w").write(JS.strip() + "\n")
     global CSS_VER
     import hashlib
-    CSS_VER = hashlib.sha1(CSS.encode()).hexdigest()[:8]
+    CSS_VER = hashlib.sha1((CSS + JS).encode()).hexdigest()[:8]
     page_home(); page_philosophy(); page_offerings()
     page_gallery("/architecture", "Architecture Projects in Chennai | Madras Terrace",
                  "Houses, commercial buildings and institutions designed by Madras Terrace Architects, Chennai.", ARCH,
@@ -587,7 +666,7 @@ def main():
     page_gallery("/interiors", "Interior Design Projects in Chennai | Madras Terrace",
                  "Interior design and execution for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
                  "Interior design projects", "Interior design by Madras Terrace")
-    page_renovation(); page_projects(); page_forms(); page_contact()
+    page_renovation(); page_forms()  # /projects hidden for now: server.js redirects it to /offerings; page_contact()
     tags = page_explore(); page_posts(); page_404(); sitemap(tags)
     n = sum(len(f) for _, _, f in os.walk(OUT))
     print(f"built {n} files, {len(POSTS)} posts")

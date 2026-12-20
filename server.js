@@ -14,6 +14,8 @@ app.use((req, res, next) => {
 });
 // Browsers ask for /favicon.ico on their own; send them to the hotlinked Wix favicon.
 app.get('/favicon.ico', (req, res) => res.redirect(301, 'https://static.wixstatic.com/media/02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png/v1/fill/w_32,h_32/favicon.png'));
+// Projects page is hidden for now (Sudhee, 2026-12-20); 302 so it can come back later.
+app.get(['/projects', '/projects/'], (req, res) => res.redirect(302, '/offerings'));
 app.use(express.static(PUB, {
   index: false, redirect: false, maxAge: '1h',
   // style.css is linked with ?v=<hash>, so it can be cached for a year

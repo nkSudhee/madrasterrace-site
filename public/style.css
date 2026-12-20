@@ -97,8 +97,8 @@ th{background:#f4f4f4}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 @media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr}
  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px}
- .brand{order:1;margin:14px 0}
- .menu-btn{order:2;display:block;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
+ .brand{order:1;margin:14px 12px 14px 0;flex:1 1 0;min-width:0}
+ .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
  .top nav{order:3;width:100%;flex-direction:column;gap:0;padding-bottom:8px}
  .js .top nav{display:none}
  .js .top.open nav{display:flex}

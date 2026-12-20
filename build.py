@@ -639,8 +639,8 @@ th{background:#f4f4f4}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 @media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr}
  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px}
- .brand{order:1;margin:14px 0}
- .menu-btn{order:2;display:block;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
+ .brand{order:1;margin:14px 12px 14px 0;flex:1 1 0;min-width:0}
+ .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
  .top nav{order:3;width:100%;flex-direction:column;gap:0;padding-bottom:8px}
  .js .top nav{display:none}
  .js .top.open nav{display:flex}
@@ -666,8 +666,13 @@ def main():
     page_gallery("/interiors", "Interior Design Projects in Chennai | Madras Terrace",
                  "Interior design and execution for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
                  "Interior design projects", "Interior design by Madras Terrace")
-    page_renovation(); page_forms()  # /projects hidden for now: server.js redirects it to /offerings; page_contact()
+    # /projects is hidden for now: server.js redirects it to /offerings
+    page_renovation(); page_forms(); page_contact()
     tags = page_explore(); page_posts(); page_404(); sitemap(tags)
+    # every menu link must have a page
+    missing = [h for _, h in NAV if not os.path.exists(os.path.join(OUT, h.strip("/"), "index.html"))]
+    if missing:
+        raise SystemExit(f"menu links without a page: {missing}")
     n = sum(len(f) for _, _, f in os.walk(OUT))
     print(f"built {n} files, {len(POSTS)} posts")
 

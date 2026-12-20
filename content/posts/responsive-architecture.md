@@ -11,7 +11,7 @@ How can a building form a Living Envelope which can adapt itself to the surround
 
 The design of any building is directly linked to its context; and therefore its location, characteristics of the land and surroundings deeply influence our buildings.
 
-![Green Architecture](02ac2d_befff980a2c24cde9fe266930adae20b~mv2.jpg)
+![Green Architecture](local:green-architecture)
 
 We live in a Tropical climate, ‘Hot’ & ‘Humid’ therefore comes along with it. How do we overcome it? Air Conditioning is the quick answer but it should be the LAST solution.
 

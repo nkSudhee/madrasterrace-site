@@ -216,9 +216,8 @@ def page_home():
         ("Renovation: Transforming the old into the new",
          ["02ac2d_b85fef6e00354ba48e8de9e018f261f4~mv2_d_2592_1936_s_2.jpg", "02ac2d_6ceaae827cc541fda598fa8b1ec03cac~mv2_d_1920_2560_s_2.jpg"]),
     ]
-    STACKED = {"While scaling-up to Large Projects"}  # full-width images, one under another
     prof_html = "".join(
-        f'<section class="prof"><h2>{h}</h2><div class="{"stack" if h in STACKED else "pair"}">' +
+        f'<section class="prof"><h2>{h}</h2><div class="pair">' +
         "".join(f'<img src="{img(i,900)}" alt="" loading="lazy">' for i in ids) + "</div></section>"
         for h, ids in prof)
     body = f"""
@@ -466,8 +465,6 @@ strong,h1,h2,h3{font-weight:700}
 .prof h2{font-size:clamp(20px,2.4vw,25px);margin:0 0 14px}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
 .pair img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
-.stack{display:grid;gap:16px}
-.stack img{width:100%;height:auto}
 .team{margin-top:64px;padding-bottom:30px}
 .team h2{font-size:25px}
 .team .with{margin-top:26px;font-weight:700}

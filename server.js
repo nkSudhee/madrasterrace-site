@@ -12,8 +12,10 @@ app.use((req, res, next) => {
   if (h === 'madrasterrace.com') return res.redirect(301, 'https://www.madrasterrace.com' + req.originalUrl);
   next();
 });
-// Browsers ask for /favicon.ico on their own; send them to the hotlinked Wix favicon.
-app.get('/favicon.ico', (req, res) => res.redirect(301, 'https://static.wixstatic.com/media/02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png/v1/fill/w_32,h_32/favicon.png'));
+// Browsers ask for /favicon.ico on their own; send them to the same 32px icon the pages link to.
+const iconMatch = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').match(/<link rel="icon"[^>]*href="([^"]+)"/);
+const ICON = iconMatch ? iconMatch[1].replace(/&amp;/g, '&') : null;
+app.get('/favicon.ico', (req, res) => ICON ? res.redirect(302, ICON) : res.status(404).end());
 // Projects page is hidden for now (Sudhee, 2026-12-20); 302 so it can come back later.
 app.get(['/projects', '/projects/'], (req, res) => res.redirect(302, '/offerings'));
 app.use(express.static(PUB, {

@@ -27,8 +27,15 @@ def public_id(i):
     """Cloudinary public id for a Wix media id: folder + id without extension, ~ and . made safe."""
     return CLOUDINARY_FOLDER + "/" + re.sub(r"[^A-Za-z0-9_-]", "_", i.rsplit(".", 1)[0])
 
+# Photos stored in static/img as <name>-<width>.jpg (not on Wix). Use them as "local:<name>".
+LOCAL = {"green-architecture": (1536, 1024), "eco-friendly-house": (2448, 3264)}
+LOCAL_WIDTHS = (480, 800, 1200)
+
 def img(i, w=900, square=False):
-    """Photo URL at width w. i is the Wix media id, e.g. 02ac2d_xxx~mv2.jpg"""
+    """Photo URL at width w. i is a Wix media id (e.g. 02ac2d_xxx~mv2.jpg) or local:<name>."""
+    if i.startswith("local:"):
+        x = next((x for x in LOCAL_WIDTHS if x >= w), LOCAL_WIDTHS[-1])
+        return f"/img/{i[6:]}-{x}.jpg"
     USED_IMAGES.add(i)
     if CLOUDINARY_CLOUD:
         crop = f"c_fill,w_{w},h_{w}" if square else f"c_limit,w_{w}"
@@ -40,13 +47,21 @@ def img(i, w=900, square=False):
 
 def dims(i):
     """Original pixel size when the Wix media id carries it (..._d_2569_1600_...), else None."""
+    if i.startswith("local:"):
+        return LOCAL[i[6:]]
     m = re.search(r"_d_(\d+)_(\d+)_", i)
     return (int(m.group(1)), int(m.group(2))) if m else None
+
+def abs_url(u):
+    return SITE + u if u.startswith("/") else u
 
 def pic(i, w, alt="", sizes="100vw", lazy=True, cls=""):
     """<img> with a srcset so phones download a smaller copy from Wix, plus width/height
     (when known) so the page doesn't jump while photos load."""
     steps = sorted({x for x in (360, 540, 720, 960, 1200, 1600) if x < w} | {w})
+    if i.startswith("local:"):
+        top = next((x for x in LOCAL_WIDTHS if x >= w), LOCAL_WIDTHS[-1])
+        steps = [x for x in LOCAL_WIDTHS if x <= top]
     srcset = ", ".join(f"{img(i, x)} {x}w" for x in steps)
     wh = ""
     d = dims(i)
@@ -328,7 +343,7 @@ def page_philosophy():
         ("Madras Terrace - Why this name?", "Why did we choose this name?",
          "02ac2d_9939bb0f7c884962a25c331b8b558c4f~mv2.jpg", "madras-terrace-why-this-name"),
         ("Green Architecture", "How can we take a responsive sustainable eco-friendly approach such that we contribute positively to our environment?",
-         "02ac2d_befff980a2c24cde9fe266930adae20b~mv2.jpg", "responsive-architecture"),
+         "local:green-architecture", "responsive-architecture"),
     ]
     cards = "".join(
         f'<article class="card"><a href="/post/{s}">{pic(i,700,t,"(max-width:640px) 100vw, 330px")}</a>'
@@ -480,12 +495,12 @@ def page_posts():
         ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"],
                          "author": {"@type": "Person", "name": p["author"]}, "datePublished": p["date"],
                          **({"dateModified": p["updated"]} if p.get("updated") else {}),
-                         "description": d, **({"image": img(im, 1200)} if im else {}),
+                         "description": d, **({"image": abs_url(img(im, 1200))} if im else {}),
                          "mainEntityOfPage": f"{SITE}/post/{p['slug']}",
                          "publisher": {"@type": "Organization", "@id": SITE + "/#business", "name": "Madras Terrace Architects",
                                        "logo": {"@type": "ImageObject", "url": LOGO}}})
         write(f"/post/{p['slug']}", layout(f"/post/{p['slug']}", p.get("seo", p["title"]) + " | Madras Terrace", d, body,
-              og_image=img(im, 1200) if im else None, active="/explore", og_type="article",
+              og_image=abs_url(img(im, 1200)) if im else None, active="/explore", og_type="article",
               extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
 def page_404():

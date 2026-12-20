@@ -284,8 +284,7 @@ def page_home():
     body = f"""
 <section class="wrap hero">
 <div class="hero-text">
-<h1 class="sr">Madras Terrace Architects, Chennai</h1>
-<p class="tag">We provide a <strong>Personal Touch</strong> to Architecture and our works.</p>
+<h1 class="tag"><strong>Eco-Friendly Architects</strong> and <strong>Renovation Specialists</strong></h1>
 <div class="logos"><img src="{img('02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png',500)}" alt="Madras Terrace logo" width="250" height="149"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
 </div>
 <figure class="hero-photo"><img src="/img/eco-friendly-house-800.jpg"
@@ -318,7 +317,7 @@ def page_home():
 </section>"""
     ld = json.dumps([BUSINESS, {"@context": "https://schema.org", "@type": "WebSite", "name": "Madras Terrace Architects",
                                 "url": SITE, "publisher": {"@id": SITE + "/#business"}}])
-    write("/", layout("/", "Madras Terrace Architects | Eco-Friendly Architects in Chennai",
+    write("/", layout("/", "Madras Terrace | Eco-Friendly Architects & Renovation Specialists, Chennai",
           "Eco-Friendly Architects & Renovation Specialists in Chennai who provide their Personal Touch to Architecture and our works.",
           body, extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
@@ -579,7 +578,7 @@ strong,h1,h2,h3{font-weight:700}
 .hero-text{display:flex;flex-direction:column;gap:30px}
 .hero-photo{margin:0}
 .hero-photo img{width:100%;height:auto}
-.tag{margin:0;font-size:clamp(20px,3vw,26px);max-width:24em}
+.tag{margin:0;font-size:clamp(24px,3.6vw,34px);line-height:1.25;font-weight:300;max-width:16em}
 .logos{display:flex;gap:26px;align-items:center}
 .split{display:grid;grid-template-columns:1fr 1.15fr}
 .split .green{background:var(--green);display:flex;align-items:center;padding:34px 7vw 34px max(20px,calc((100vw - 1040px)/2 + 20px))}

@@ -139,6 +139,8 @@ def excerpt(p, n=170):
 NAV = [("Home", "/"), ("Philosophy", "/philosophy"), ("Explore", "/explore"),
        ("Offerings", "/offerings"), ("Internship", "/internship"), ("Contact Us", "/contact-us")]
 
+CSS_VER = None  # set in main(): changes whenever the CSS changes, so browsers fetch the new file
+
 def layout(path, title, desc, body, og_image=None, extra_head="", active=None, wide=False):
     url = SITE + (path if path != "/" else "")
     nav = "".join(
@@ -167,7 +169,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v={CSS_VER}">
 {extra_head}
 </head>
 <body>
@@ -529,6 +531,9 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(OUT)
     open(os.path.join(OUT, "style.css"), "w").write(CSS.strip() + "\n")
+    global CSS_VER
+    import hashlib
+    CSS_VER = hashlib.sha1(CSS.encode()).hexdigest()[:8]
     page_home(); page_philosophy(); page_offerings()
     page_gallery("/architecture", "ARCHITECTURE | Madras Terrace", "Architecture projects by Madras Terrace, Chennai.", ARCH)
     page_gallery("/interiors", "INTERIORS | Madras Terrace", "Interior design projects by Madras Terrace, Chennai.", INT)

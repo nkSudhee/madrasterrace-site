@@ -171,7 +171,7 @@ LOGO_ID = "02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png"
 def logo(w):
     """Original logo with the "Architectural Works" line trimmed off the bottom (Sudhee, 2026-12-20)."""
     u = img(LOGO_ID, w)
-    return u.replace("/image/upload/", "/image/upload/c_crop,g_north,h_0.935/", 1)
+    return u.replace("/image/upload/", "/image/upload/c_crop,g_north,w_1.0,h_0.935/", 1)
 LOGO = logo(600)
 BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",

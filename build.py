@@ -10,15 +10,31 @@ SITE = "https://www.madrasterrace.com"
 YEAR = datetime.date.today().year
 STAGING = os.environ.get("STAGING") == "1"  # noindex copy for review
 WIX = "https://static.wixstatic.com/media/"
-# Same favicon image the Wix site uses; append size, e.g. FAVICON + "32,h_32/favicon.png"
-FAVICON = WIX + "02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png/v1/fill/w_"
+# Photos: copied once from Wix into Cloudinary (scripts/cloudinary_sync.py), then served from there.
+CLOUDINARY_DEFAULT_CLOUD = "dwewpcupp"  # Madras Terrace's Cloudinary account (not secret)
+# Set USE_CLOUDINARY = True once scripts/cloudinary_sync.py has copied the photos.
+USE_CLOUDINARY = False
+CLOUDINARY_CLOUD = os.environ.get("CLOUDINARY_CLOUD", CLOUDINARY_DEFAULT_CLOUD if USE_CLOUDINARY else "")
+CLOUDINARY_FOLDER = "madrasterrace"
+FAVICON_ID = "02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png"
+USED_IMAGES = set()  # every Wix media id the site uses (read by the Cloudinary sync script)
 
 # ------------------------------------------------------------------ helpers
 def esc(s):
     return html.escape(s, quote=True)
 
-def img(i, w=900):
-    """Wix-hosted image. i is the full media id, e.g. 02ac2d_xxx~mv2.jpg"""
+def public_id(i):
+    """Cloudinary public id for a Wix media id: folder + id without extension, ~ and . made safe."""
+    return CLOUDINARY_FOLDER + "/" + re.sub(r"[^A-Za-z0-9_-]", "_", i.rsplit(".", 1)[0])
+
+def img(i, w=900, square=False):
+    """Photo URL at width w. i is the Wix media id, e.g. 02ac2d_xxx~mv2.jpg"""
+    USED_IMAGES.add(i)
+    if CLOUDINARY_CLOUD:
+        crop = f"c_fill,w_{w},h_{w}" if square else f"c_limit,w_{w}"
+        return f"https://res.cloudinary.com/{CLOUDINARY_CLOUD}/image/upload/f_auto,q_auto,{crop}/{public_id(i)}"
+    if square:
+        return f"{WIX}{i}/v1/fill/w_{w},h_{w}/favicon.png"
     ext = i.rsplit(".", 1)[-1].lower()
     return f"{WIX}{i}/v1/fit/w_{w},h_{w*2},q_85/photo.{ext}"
 
@@ -202,9 +218,9 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{og}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" sizes="32x32" href="{FAVICON}32,h_32/favicon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="{FAVICON}192,h_192/favicon.png">
-<link rel="apple-touch-icon" href="{FAVICON}180,h_180/favicon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="{img(FAVICON_ID, 32, square=True)}">
+<link rel="icon" type="image/png" sizes="192x192" href="{img(FAVICON_ID, 192, square=True)}">
+<link rel="apple-touch-icon" href="{img(FAVICON_ID, 180, square=True)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&text=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz&display=swap" rel="stylesheet">

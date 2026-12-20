@@ -10,6 +10,8 @@ SITE = "https://www.madrasterrace.com"
 YEAR = datetime.date.today().year
 STAGING = os.environ.get("STAGING") == "1"  # noindex copy for review
 WIX = "https://static.wixstatic.com/media/"
+# Same favicon image the Wix site uses; append size, e.g. FAVICON + "32,h_32/favicon.png"
+FAVICON = WIX + "02ac2d_63983d7923554f189aa5b96f5a18b6a1~mv2.png/v1/fill/w_"
 
 # ------------------------------------------------------------------ helpers
 def esc(s):
@@ -159,7 +161,9 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{og}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="{FAVICON}32,h_32/favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="{FAVICON}192,h_192/favicon.png">
+<link rel="apple-touch-icon" href="{FAVICON}180,h_180/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
@@ -195,7 +199,8 @@ def page_home():
          ["02ac2d_862772e533954ec9a4b68c62ac8330a6~mv2.jpg", "02ac2d_c37dca761bc1439bba34312a8aebc7fa~mv2.jpg"]),
         ("Technically simulate &amp; evaluate the design for its safety &amp; stability",
          ["02ac2d_84f3e8a98c38446e98d8a474ae93af6c~mv2.jpg", "02ac2d_df11707d729643c1b137323b457c3979~mv2.jpg"]),
-        ("While scaling-up to Large Projects", ["02ac2d_59e9fc4cbe0e4db5ae307c403100a924~mv2.jpg"]),
+        ("While scaling-up to Large Projects",
+         ["02ac2d_59e9fc4cbe0e4db5ae307c403100a924~mv2.jpg", "02ac2d_d8bd36666bca4331a7da4294f9aa84aa~mv2.png"]),
         ("Ensure that the ideas are designed in response to site and its surroundings",
          ["02ac2d_50f19bbcf0f44eb2b80423c7f2b17eba~mv2_d_3264_2448_s_4_2.jpg", "02ac2d_d7a1bbf43d564bc5891e788c5fbb1a1f~mv2.jpg"]),
         ("Creation of comfortable living spaces with ample amount of lighting and ventilation",
@@ -209,8 +214,9 @@ def page_home():
         ("Renovation: Transforming the old into the new",
          ["02ac2d_b85fef6e00354ba48e8de9e018f261f4~mv2_d_2592_1936_s_2.jpg", "02ac2d_6ceaae827cc541fda598fa8b1ec03cac~mv2_d_1920_2560_s_2.jpg"]),
     ]
+    STACKED = {"While scaling-up to Large Projects"}  # full-width images, one under another
     prof_html = "".join(
-        f'<section class="prof"><h2>{h}</h2><div class="pair">' +
+        f'<section class="prof"><h2>{h}</h2><div class="{"stack" if h in STACKED else "pair"}">' +
         "".join(f'<img src="{img(i,900)}" alt="" loading="lazy">' for i in ids) + "</div></section>"
         for h, ids in prof)
     body = f"""
@@ -240,7 +246,6 @@ def page_home():
 <p><strong>G Sathya Keerthy</strong>, with 30+ years of Legal Expertise and Government Liaisoning<br>which is very much required for Building Approvals, Services Connections for Electricity, Water &amp; Sewage, Police Permissions, and Insurance.</p>
 <h3>Contact:</h3>
 <p><a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a><br><a href="tel:+917200090909">+91-72000-90909</a></p>
-<p class="foot-img"><img src="{img('02ac2d_d8bd36666bca4331a7da4294f9aa84aa~mv2.png',700)}" alt="Arni School" loading="lazy"></p>
 </section>"""
     ld = json.dumps({"@context": "https://schema.org", "@type": "Architect", "name": "Madras Terrace Architects",
                      "url": SITE, "email": "info@MadrasTerrace.com", "telephone": "+91-72000-90909",
@@ -458,7 +463,9 @@ strong,h1,h2,h3{font-weight:700}
 .prof{margin-top:54px}
 .prof h2{font-size:clamp(20px,2.4vw,25px);margin:0 0 14px}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
-.pair img{width:100%;height:auto}
+.pair img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.stack{display:grid;gap:16px}
+.stack img{width:100%;height:auto}
 .team{margin-top:64px;padding-bottom:30px}
 .team h2{font-size:25px}
 .team .with{margin-top:26px;font-weight:700}

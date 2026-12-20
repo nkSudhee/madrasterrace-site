@@ -246,7 +246,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <script src="/site.js?v={CSS_VER}" defer></script>
 {extra_head}
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
 <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mainnav">Menu</button>
@@ -257,6 +257,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 {body}
 </main>
 <footer>&copy; {YEAR} by Madras Terrace</footer>
+<a class="totop" href="#top" aria-label="Back to top">&uarr;</a>
 </body>
 </html>
 """
@@ -536,6 +537,27 @@ document.addEventListener('DOMContentLoaded', function () {
     btn.setAttribute('aria-expanded', open);
     btn.textContent = open ? 'Close' : 'Menu';
   });
+  // Phones: header slides away while scrolling down and comes back on any scroll up.
+  // Back-to-top button appears once the page has been scrolled a screen or so.
+  var toTop = document.querySelector('.totop'), lastY = window.scrollY, ticking = false;
+  function onScroll() {
+    var y = window.scrollY;
+    if (top) {
+      var hide = y > lastY && y > 120 && !top.classList.contains('open');
+      top.classList.toggle('hide', hide);
+      top.classList.toggle('scrolled', y > 10);
+    }
+    if (toTop) toTop.classList.toggle('show', y > 700);
+    lastY = y; ticking = false;
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  if (toTop) toTop.addEventListener('click', function (e) {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    var first = document.querySelector('.brand'); if (first) first.focus({ preventScroll: true });
+  });
   // Photo viewer for galleries: tap a photo, then swipe, use arrows, or press Esc
   var links = [].slice.call(document.querySelectorAll('.gallery a'));
   if (!links.length || !window.HTMLDialogElement) return;
@@ -664,6 +686,10 @@ th{background:#f4f4f4}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
 .menu-btn{display:none}
+.totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;
+ display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);
+ opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s,transform .2s,visibility .2s}
+.totop.show{opacity:1;visibility:visible;transform:none}
 .map{width:100%;height:360px;border:0;margin:6px 0 8px}
 .lb{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:rgba(0,0,0,.92);color:#fff}
 .lb::backdrop{background:rgba(0,0,0,.92)}
@@ -675,7 +701,11 @@ th{background:#f4f4f4}
 .lb .ct{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:15px;color:#ccc}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 @media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr}
- .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px}
+ .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px;
+  position:sticky;top:0;z-index:20;background:#fff;transition:transform .25s,box-shadow .25s}
+ .top.scrolled{box-shadow:0 1px 6px rgba(0,0,0,.12)}
+ .top.hide{transform:translateY(-100%)}
+ .top.open{max-height:100vh;overflow-y:auto}
  .brand{order:1;margin:14px 12px 14px 0;flex:1 1 0;min-width:0}
  .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
  .top nav{order:3;width:100%;flex-direction:column;gap:0;padding-bottom:8px}
@@ -685,7 +715,7 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .hero{grid-template-columns:1fr;gap:24px;padding-top:14px}
  .hero-photo{margin:0 -20px}
  .hero-photo img{aspect-ratio:4/5;object-fit:cover;object-position:50% 45%}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.top,.totop{transition:none}}
 """
 
 def main():

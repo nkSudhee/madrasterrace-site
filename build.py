@@ -167,7 +167,12 @@ def render_body(md):
     return "\n".join(out)
 
 MAPS = "https://maps.app.goo.gl/c93ZteQj8iqc13qB7"  # Madras Terrace's Google Maps / Business Profile listing
-LOGO = SITE + "/img/mt-logo.png"  # Sudhee's web logo (2026-12-20), without "Architectural Works"
+LOGO_ID = "02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png"
+def logo(w):
+    """Original logo with the "Architectural Works" line trimmed off the bottom (Sudhee, 2026-12-20)."""
+    u = img(LOGO_ID, w)
+    return u.replace("/image/upload/", "/image/upload/c_crop,g_north,h_0.935/", 1)
+LOGO = logo(600)
 BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
     "name": "Madras Terrace Architects", "alternateName": "Madras Terrace", "url": SITE,
@@ -304,7 +309,7 @@ def page_home():
 <section class="wrap hero">
 <div class="hero-text">
 <h1 class="tag"><strong>Eco-Friendly Architects</strong> and <strong>Renovation Specialists</strong></h1>
-<div class="logos"><img src="/img/mt-logo.png" alt="Madras Terrace logo" width="200" height="185"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
+<div class="logos"><img src="{logo(500)}" alt="Madras Terrace logo" width="250" height="139"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
 </div>
 <figure class="hero-photo"><img src="/img/eco-friendly-house-800.jpg"
  srcset="/img/eco-friendly-house-480.jpg 480w, /img/eco-friendly-house-800.jpg 800w, /img/eco-friendly-house-1200.jpg 1200w"

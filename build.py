@@ -456,9 +456,11 @@ def page_contact():
 
 def card(p):
     im = first_image(p)
-    thumb = f'<a class="th" href="/post/{p["slug"]}">{pic(im,600,p["title"],"(max-width:760px) 100vw, 240px")}</a>' if im else ""
-    return (f'<article class="post-card">{thumb}<div><p class="meta">{esc(p["author"])} · {fmt_date(p["date"])} · {esc(p["read"])}</p>'
-            f'<h2><a href="/post/{p["slug"]}">{esc(p["title"])}</a></h2><p>{esc(excerpt(p))}</p></div></article>')
+    # Title first, then byline, photo and excerpt; the title link covers the whole card so a tap anywhere opens it.
+    thumb = f'<div class="th">{pic(im,600,"","(max-width:760px) 100vw, 240px")}</div>' if im else ""
+    return (f'<article class="post-card{"" if im else " no-th"}"><h2><a href="/post/{p["slug"]}">{esc(p["title"])}</a></h2>'
+            f'<p class="meta">{esc(p["author"])} · {fmt_date(p["date"])} · {esc(p["read"])}</p>{thumb}'
+            f'<p class="ex">{esc(excerpt(p))}</p><span class="more" aria-hidden="true">Read more &rarr;</span></article>')
 
 def feed_page(path, title, desc, posts, heading=None, active_cat=None):
     cats = '<a href="/explore"%s>All</a>' % (' aria-current="true"' if active_cat is None and path == "/explore" else "") + "".join(
@@ -658,11 +660,19 @@ a:focus-visible,iframe:focus-visible{outline:3px solid var(--red);outline-offset
 .cats{display:flex;flex-wrap:wrap;gap:8px 22px}
 .cats a{text-decoration:none;color:var(--mute);padding:4px 0;border-bottom:2px solid transparent}
 .cats a[aria-current]{color:var(--ink);border-bottom-color:var(--red)}
-.post-card{display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start;padding-bottom:30px;border-bottom:1px solid var(--line)}
-.post-card h2{font-size:24px;margin:2px 0 8px;line-height:1.2}
+.post-card{position:relative;display:grid;grid-template-columns:240px 1fr;grid-template-areas:"th title" "th meta" "th ex" "th more" "th .";
+ grid-template-rows:auto auto auto auto 1fr;column-gap:22px;padding-bottom:30px;border-bottom:1px solid var(--line)}
+.post-card.no-th{grid-template-columns:1fr;grid-template-areas:"title" "meta" "ex" "more"}
+.post-card h2{grid-area:title;font-size:24px;margin:2px 0 6px;line-height:1.2}
 .post-card h2 a{text-decoration:none}
-.post-card h2 a:hover{text-decoration:underline}
-.post-card p{margin:0 0 6px}
+.post-card h2 a::after{content:"";position:absolute;inset:0}
+.post-card:hover h2 a{text-decoration:underline}
+.post-card .meta{grid-area:meta;margin:0 0 10px}
+.post-card .th{grid-area:th}
+.post-card .ex{grid-area:ex;margin:0 0 8px}
+.post-card .more{grid-area:more;font-weight:700;color:var(--red)}
+.post-card:has(a:focus-visible){outline:3px solid var(--red);outline-offset:4px}
+.post-card h2 a:focus-visible{outline:none}
 .th img{width:100%;aspect-ratio:4/3;object-fit:cover}
 .meta{font-size:14px;color:var(--mute)}
 .post{max-width:780px;padding-top:30px;padding-bottom:50px}
@@ -700,7 +710,8 @@ th{background:#f4f4f4}
 .lb .nx{right:0;top:50%;transform:translateY(-50%)}
 .lb .ct{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:15px;color:#ccc}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
-@media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr}
+@media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:1fr}.post-card{grid-template-columns:1fr;grid-template-areas:"title" "meta" "th" "ex" "more";grid-template-rows:none}
+ .post-card .th{margin:0 0 12px}
  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px;
   position:sticky;top:0;z-index:20;background:#fff;transition:transform .25s,box-shadow .25s}
  .top.scrolled{box-shadow:0 1px 6px rgba(0,0,0,.12)}

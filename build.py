@@ -180,7 +180,7 @@ BUSINESS = {
     "areaServed": {"@type": "City", "name": "Chennai"},
     "hasMap": MAPS, "sameAs": [MAPS],
     "knowsAbout": ["Residential architecture", "Sustainable architecture", "Interior design", "Building renovation",
-                   "Green building", "Water management"],
+                   "Green building", "Water management", "Water-sensitive urban design", "Nature-based solutions"],
     "memberOf": {"@type": "Organization", "name": "Indian Green Building Council"},
     "employee": [
         {"@type": "Person", "name": "Archana Y", "jobTitle": "Architect"},
@@ -375,9 +375,20 @@ def page_offerings():
 <div class="row"><div><h2>Interior Design</h2>
 <p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>
 <p><a class="more" href="/interiors">View More</a></p></div></div>
+<div class="row"><div><h2>Water-Sensitive Urban Design</h2>
+<p>Chennai swings between floods and droughts. Through <a href="https://www.cityof1000tanks.org/">City of 1000 Tanks</a> and the Water as Leverage programme, we design <strong>blue-green infrastructure</strong> that uses tanks, wetlands and plants to collect, clean and recharge water, rather than draining it away.</p>
+<p>Our work ranges from house-level grey water systems to nature-based wastewater treatment in government schools and the eco-restoration of a water body.</p>
+<ul class="links">
+<li><a href="/post/water-as-leverage">Water as Leverage</a></li>
+<li><a href="/post/govt-schools-with-nbs">Government schools pilot circular water management with nature-based solutions</a></li>
+<li><a href="/post/water-balance-pilot">Water as Leverage demonstration</a></li>
+<li><a href="/post/eco-restoration-of-a-water-body">Eco-restoration of a water body</a></li>
+<li><a href="/post/grey-water">Grey water treatment</a></li>
+</ul></div>
+<div class="imgs"><a href="/post/water-as-leverage">{pic("02ac2d_2107af149e0441089dd32975c2ef07f2~mv2.png",700,"Water as Leverage: blue-green infrastructure for Chennai","(max-width:760px) 100vw, 500px")}</a></div></div>
 </section>"""
     write("/offerings", layout("/offerings", "Eco-Friendly Architecture, Renovation & Interiors in Chennai | Madras Terrace",
-          "Eco-friendly architecture, renovation and interior design by Madras Terrace Architects, Chennai, Tamil Nadu, South India.", body))
+          "Eco-friendly architecture, renovation, interior design and water-sensitive urban design by Madras Terrace Architects, Chennai, Tamil Nadu, South India.", body))
 
 ARCH = ["02ac2d_87deb0ed6ca14a138e82f494c0bcdefa~mv2_d_2560_1920_s_2.jpg", "02ac2d_059d670f19f045c192444949c4d57f15~mv2.jpg",
         "02ac2d_48ddf4739f5444d68a681f13cb025040~mv2_d_4500_3500_s_4_2.jpg", "02ac2d_f122605cf1a64a30a3cede09b6818926~mv2_d_2226_2160_s_2.jpg",
@@ -644,6 +655,8 @@ strong,h1,h2,h3{font-weight:700}
 .offer h3{margin:18px 0 8px}
 .offer .imgs{display:grid;gap:14px}
 .more{font-weight:700;color:var(--red)}
+.offer .links{padding-left:20px;margin:0 0 10px}
+.offer .links li{margin:0 0 6px}
 .gallery{columns:3 260px;column-gap:14px;padding:24px 0}
 .gallery a{display:block;break-inside:avoid;margin:0 0 14px}
 .reno h1{font-size:34px;margin:30px 0 6px}

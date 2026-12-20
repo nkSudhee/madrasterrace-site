@@ -14,7 +14,7 @@ app.use(compression());
 app.use((req, res, next) => {
   // canonical host: www
   const h = host(req);
-  if (h === 'madrasterrace.com') return res.redirect(301, 'https://www.madrasterrace.com' + req.originalUrl);
+  if (h === 'madrasterrace.com' || h === 'm.madrasterrace.com') return res.redirect(301, 'https://www.madrasterrace.com' + req.originalUrl);
   req.pub = LIVE_HOSTS.has(h) ? LIVE : STAGE;
   next();
 });

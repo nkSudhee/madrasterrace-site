@@ -172,8 +172,8 @@ BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
     "name": "Madras Terrace Architects", "alternateName": "Madras Terrace", "url": SITE,
     "logo": LOGO, "image": img("02ac2d_6da57e141fc74a30852973e3ce26c690~mv2_d_4961_3508_s_4_2.jpg", 1200),
-    "description": "Eco-friendly architects and renovation specialists in Chennai: architecture, interior design "
-                   "and turnkey execution from approval to handover.",
+    "description": "Eco-friendly architects and renovation specialists in Chennai: eco-friendly architecture, "
+                   "renovation and interior design.",
     "email": "info@MadrasTerrace.com", "telephone": "+91-72000-90909",
     "address": {"@type": "PostalAddress", "streetAddress": "#702, Anna Salai, Mount Casa Blanca",
                 "addressLocality": "Chennai", "addressRegion": "Tamil Nadu", "postalCode": "600006", "addressCountry": "IN"},
@@ -358,15 +358,12 @@ def page_philosophy():
 def page_offerings():
     body = f"""<section class="wrap offer">
 <h1 class="sr">Our offerings</h1>
-<div class="row"><div><h2>Architecture</h2>
+<div class="row"><div><h2>Eco-Friendly Architecture</h2>
 <p>We believe in the evolution of<br><strong>3-Dimensional Spatial planning</strong><br>through modelling that addresses the<br>Architecture as a holistic part of the design rather than<br>a one just drafted on paper (with 2 Dimensions)</p>
 <p>And we ensure that the Architecture &amp; Design gets translated into executing of the project on a turnkey basis, right from approval till handover; therefore not just producing good designs but also making sure that the design gets implemented well.</p>
 <p><a class="more" href="/architecture">View More</a></p></div>
 <div class="imgs"><a href="/architecture">{pic("02ac2d_88ce70bde55a433994441602bed7358a~mv2_d_2569_1600_s_2.jpg",700,"Architecture project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a>
 <a href="/architecture">{pic("02ac2d_d7a1bbf43d564bc5891e788c5fbb1a1f~mv2.jpg",600,"Architecture project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a></div></div>
-<div class="row"><div><h2>Interior Design &amp; Execution</h2>
-<p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>
-<p><a class="more" href="/interiors">View More</a></p></div></div>
 <div class="row"><div><h2>Renovation</h2>
 <p><a class="more" href="/renovation">Read More</a></p>
 <h3>Renovation is actually Sustainability</h3>
@@ -375,9 +372,12 @@ def page_offerings():
 <p>We have good expertise in it and have corrected many such issues - that has probably made us stronger in our Architecture &amp; Design as well.</p>
 <p><em>across multiple projects</em></p></div>
 <div class="imgs"><a href="/renovation">{pic("02ac2d_991262c5ced8415aa1bf179ae6a8ce18~mv2_d_2362_2362_s_2.jpg",700,"Renovation project by Madras Terrace","(max-width:760px) 100vw, 500px")}</a></div></div>
+<div class="row"><div><h2>Interior Design</h2>
+<p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>
+<p><a class="more" href="/interiors">View More</a></p></div></div>
 </section>"""
-    write("/offerings", layout("/offerings", "Architecture, Interiors & Renovation in Chennai | Madras Terrace",
-          "Architecture, Interior Design & Execution and Renovation by Madras Terrace, Chennai, Tamil Nadu, South India.", body))
+    write("/offerings", layout("/offerings", "Eco-Friendly Architecture, Renovation & Interiors in Chennai | Madras Terrace",
+          "Eco-friendly architecture, renovation and interior design by Madras Terrace Architects, Chennai, Tamil Nadu, South India.", body))
 
 ARCH = ["02ac2d_87deb0ed6ca14a138e82f494c0bcdefa~mv2_d_2560_1920_s_2.jpg", "02ac2d_059d670f19f045c192444949c4d57f15~mv2.jpg",
         "02ac2d_48ddf4739f5444d68a681f13cb025040~mv2_d_4500_3500_s_4_2.jpg", "02ac2d_f122605cf1a64a30a3cede09b6818926~mv2_d_2226_2160_s_2.jpg",
@@ -744,7 +744,7 @@ def main():
                  "Houses, commercial buildings and institutions designed by Madras Terrace Architects, Chennai.", ARCH,
                  "Architecture projects", "Architecture project by Madras Terrace")
     page_gallery("/interiors", "Interior Design Projects in Chennai | Madras Terrace",
-                 "Interior design and execution for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
+                 "Interior design for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
                  "Interior design projects", "Interior design by Madras Terrace")
     # /projects is hidden for now: server.js redirects it to /offerings
     page_renovation(); page_forms(); page_contact()

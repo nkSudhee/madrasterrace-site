@@ -135,7 +135,6 @@ def render_body(md):
     flush()
     return "\n".join(out)
 
-LEAD = "02ac2d_6da57e141fc74a30852973e3ce26c690~mv2_d_4961_3508_s_4_2.jpg"  # same photo as the share image
 LOGO = img("02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png", 600)
 BUSINESS = {
     "@context": "https://schema.org", "@type": "Architect", "@id": SITE + "/#business",
@@ -267,11 +266,16 @@ def page_home():
         "".join(pic(i, 900, f"{plain(html.unescape(h))}, photo {k}", "(max-width:600px) 100vw, 500px") for k, i in enumerate(ids, 1)) + "</div></section>"
         for h, ids in prof)
     body = f"""
-<div class="wrap lead-photo">{pic(LEAD, 1600, "A Madras Terrace project, Chennai", "(max-width:1040px) 100vw, 1000px", lazy=False)}</div>
 <section class="wrap hero">
+<div class="hero-text">
 <h1 class="sr">Madras Terrace Architects, Chennai</h1>
 <p class="tag">We provide a <strong>Personal Touch</strong> to Architecture and our works.</p>
 <div class="logos"><img src="{img('02ac2d_e4994723fefe49bca1f4dc0e8ad94424~mv2_d_3153_1879_s_2.png',500)}" alt="Madras Terrace logo" width="250" height="149"><img src="{img('02ac2d_daa9f757e017451d87a3efd6e98086c8~mv2.jpg',300)}" alt="IGBC Member" width="100"></div>
+</div>
+<figure class="hero-photo"><img src="/img/eco-friendly-house-800.jpg"
+ srcset="/img/eco-friendly-house-480.jpg 480w, /img/eco-friendly-house-800.jpg 800w, /img/eco-friendly-house-1200.jpg 1200w"
+ sizes="(max-width:760px) 100vw, 460px" width="800" height="1067" fetchpriority="high"
+ alt="Eco-friendly house in Chennai designed by Madras Terrace around an existing mango tree, which grows up through the balcony and roof"></figure>
 </section>
 <section class="split">
 <div class="green"><h2>Core Principles:<br>Green &amp; Sustainable<br>Good Design<br>Quality in Execution<br>Eco-Friendly Environment<br>Enjoyable Living Experience</h2></div>
@@ -555,7 +559,10 @@ strong,h1,h2,h3{font-weight:700}
 .top nav a[aria-current]{color:#767676;border-top-color:#777}
 .brand{display:inline-block;margin:22px 0 10px;font:400 clamp(15px,3.4vw,21px)/1 Michroma,Verdana,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .brand span{font-variant:small-caps;text-transform:none;font-size:1.05em}
-.hero{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;padding-top:34px;padding-bottom:34px}
+.hero{display:grid;grid-template-columns:1fr 460px;gap:40px;align-items:center;padding-top:30px;padding-bottom:34px}
+.hero-text{display:flex;flex-direction:column;gap:30px}
+.hero-photo{margin:0}
+.hero-photo img{width:100%;height:auto}
 .tag{margin:0;font-size:clamp(20px,3vw,26px);max-width:24em}
 .logos{display:flex;gap:26px;align-items:center}
 .split{display:grid;grid-template-columns:1fr 1.15fr}
@@ -625,8 +632,6 @@ th{background:#f4f4f4}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
 .menu-btn{display:none}
-.lead-photo{padding-top:18px}
-.lead-photo img{width:100%;aspect-ratio:16/7;object-fit:cover}
 .map{width:100%;height:360px;border:0;margin:6px 0 8px}
 .lb{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:rgba(0,0,0,.92);color:#fff}
 .lb::backdrop{background:rgba(0,0,0,.92)}
@@ -645,8 +650,9 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .js .top nav{display:none}
  .js .top.open nav{display:flex}
  .top nav a{border-top:0;border-bottom:1px solid var(--line);padding:13px 0}
- .lead-photo{padding-left:0;padding-right:0;padding-top:0}
- .lead-photo img{aspect-ratio:4/3}}
+ .hero{grid-template-columns:1fr;gap:24px;padding-top:14px}
+ .hero-photo{margin:0 -20px}
+ .hero-photo img{aspect-ratio:4/5;object-fit:cover;object-position:50% 45%}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
@@ -656,6 +662,7 @@ def main():
     os.makedirs(OUT)
     open(os.path.join(OUT, "style.css"), "w").write(CSS.strip() + "\n")
     open(os.path.join(OUT, "site.js"), "w").write(JS.strip() + "\n")
+    shutil.copytree(os.path.join(ROOT, "static"), OUT, dirs_exist_ok=True)  # self-hosted files (photos not on Wix)
     global CSS_VER
     import hashlib
     CSS_VER = hashlib.sha1((CSS + JS).encode()).hexdigest()[:8]

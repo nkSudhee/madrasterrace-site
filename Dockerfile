@@ -7,6 +7,7 @@ ARG STAGING=1
 WORKDIR /src
 COPY build.py ./
 COPY content ./content
+COPY static ./static
 RUN STAGING=$STAGING python3 build.py \
  && if [ "$STAGING" = "1" ]; then grep -rL noindex public --include=*.html | (! grep .) ; fi
 

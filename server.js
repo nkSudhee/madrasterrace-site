@@ -19,7 +19,7 @@ app.get(['/projects', '/projects/'], (req, res) => res.redirect(302, '/offerings
 app.use(express.static(PUB, {
   index: false, redirect: false, maxAge: '1h',
   // style.css is linked with ?v=<hash>, so it can be cached for a year
-  setHeaders: (res, f) => { if (f.endsWith('.css')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
+  setHeaders: (res, f) => { if (f.endsWith('.css') || f.includes(path.sep + 'img' + path.sep)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
 }));
 app.use((req, res) => {
   let p = decodeURIComponent(req.path).replace(/\/+$/, '') || '/';

@@ -379,7 +379,7 @@ def page_offerings():
             [(INT[0], 600, "Interior design by Madras Terrace"), (INT[1], 600, "Interior design by Madras Terrace")],
             "<p>Interior Design of a showroom, office or even a house is not just about a face-lift but handling the important services of electrical and plumbing and ensuring that the lighting, flooring and the carpentry gives appropriate context to the place</p>"),
         row("Water-Sensitive Urban Design", "/post/water-as-leverage",
-            [("02ac2d_2107af149e0441089dd32975c2ef07f2~mv2.png", 700, "Water as Leverage: blue-green infrastructure for Chennai")],
+            [("02ac2d_fce4033a3a2f4c5395dbf8b183c4a52a~mv2_d_1600_1200_s_2.jpg", 700, "Grey water treatment by Madras Terrace: from bathrooms through plants to wells")],
             "<p>Chennai swings between floods and droughts. Through City of 1000 Tanks and the Water as Leverage programme, we design <strong>blue-green infrastructure</strong> that uses tanks, wetlands and plants to collect, clean and recharge water, rather than draining it away.</p>\n"
             "<p>Our work ranges from house-level grey water systems to nature-based wastewater treatment in government schools and the eco-restoration of a water body.</p>"),
     ]) + "\n</section>"

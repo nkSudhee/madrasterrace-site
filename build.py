@@ -29,7 +29,7 @@ def public_id(i):
 
 # Photos stored in static/img as <name>-<width>.jpg (not on Wix). Use them as "local:<name>".
 LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), "eco-friendly-house": (2448, 3264),
-         "courtyard-house": (1088, 1300)}  # courtyard-house: 480 and 800 only (small original), so ask for w <= 800
+         "skylit-interior": (2000, 1360), "courtyard-house": (1088, 1300)}  # courtyard-house: 480 and 800 only (small original), so ask for w <= 800
 LOCAL_WIDTHS = (480, 800, 1200)
 
 def img(i, w=900, square=False):
@@ -350,9 +350,10 @@ def page_home():
           body, extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
 def page_story():
-    # Text is final copy: keep it word for word. About 70% text, 3 muted photos of our own projects.
+    # Text is final copy: keep it word for word. About 70% text, 4 muted photos of our own projects.
     roof = "02ac2d_9939bb0f7c884962a25c331b8b558c4f~mv2.jpg"
     court = "local:courtyard-house"
+    skylit = "local:skylit-interior"
     last = "a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg"
     body = f"""<article class="story">
 <div class="leaf leaf-top" aria-hidden="true"></div><div class="leaf leaf-side" aria-hidden="true"></div><div class="leaf leaf-right" aria-hidden="true"></div>
@@ -371,6 +372,7 @@ def page_story():
 <p>At Madras Terrace Architects, we believe that sustainability is not an added feature of architecture. It is the foundation of good design. We strive to work with nature rather than against it, incorporating climate-responsive planning, natural materials, efficient use of resources and thoughtful landscape integration into our projects.</p>
 <figure class="court">{pic(court, 800, "Courtyard House by Madras Terrace: a young tree growing in an open courtyard, with stone-clad walls and timber windows around it", "(max-width:760px) 100vw, 500px")}</figure>
 <p>Every project begins with listening. Understanding the people, their aspirations, their lifestyle and their relationship with the space allows us to create designs that are meaningful and individual. Whether it is a home, a workplace or an institutional space, we approach each project with curiosity, creativity and attention to detail.</p>
+<figure class="inside">{pic(skylit, 1200, "Home interior by Madras Terrace: daylight falling through a skylit opening, with dark timber beams, a traditional polished column and a glass railing", "(max-width:760px) 100vw, 680px")}</figure>
 <p>We value simplicity over excess, functionality over ornamentation and timelessness over passing trends. Our aim is to create spaces that feel comfortable, breathe naturally and become more meaningful with time.</p>
 <p>Architecture, for us, is a continuous exploration of the relationship between people, buildings and the environment. It is about bringing together traditional wisdom and contemporary thinking to create a built environment that is responsible, beautiful and enduring.</p>
 </div>
@@ -773,6 +775,7 @@ th{background:#f4f4f4}
 .story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:48px;align-items:center}
 .story .beside img{aspect-ratio:1}
 .story .court{margin:56px 0;max-width:500px}
+.story .inside{margin:56px 0}
 .story .full{margin-top:80px}
 .story .full img{aspect-ratio:2/1;object-position:50% 12%}
 .story .close{text-align:center;padding:64px 20px 56px}
@@ -817,7 +820,7 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .story h1{margin-bottom:28px}.story .intro{margin-bottom:36px}
  .story .beside{display:block;padding:0 20px;margin-bottom:0}
  .story .beside figure{width:70%;margin:10px 0 40px}
- .story .court{margin:40px 0}.story .full{margin-top:50px}
+ .story .court,.story .inside{margin:40px 0}.story .full{margin-top:50px}
  .story .full img{aspect-ratio:8/5;object-position:50% 0}
  .hero{grid-template-columns:1fr;gap:24px;padding-top:14px}
  .hero-photo{margin:0 -20px}

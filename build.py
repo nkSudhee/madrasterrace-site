@@ -219,7 +219,7 @@ NAV = [("Home", "/"), ("Our Story", "/our-story"), ("Philosophy", "/philosophy")
 
 CSS_VER = None  # set in main(): changes whenever the CSS changes, so browsers fetch the new file
 
-def layout(path, title, desc, body, og_image=None, extra_head="", active=None, wide=False, og_type="website"):
+def layout(path, title, desc, body, og_image=None, extra_head="", active=None, wide=False, og_type="website", body_cls=""):
     url = SITE + (path if path != "/" else "")
     nav = "".join(
         f'<a href="{h}"{" aria-current=\"page\"" if (active or path) == h else ""}>{t}</a>' for t, h in NAV)
@@ -252,7 +252,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <script src="/site.js?v={CSS_VER}" defer></script>
 {extra_head}
 </head>
-<body id="top">
+<body id="top"{f' class="{body_cls}"' if body_cls else ""}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
 <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mainnav">Menu</button>
@@ -354,6 +354,7 @@ def page_story():
     court = "02ac2d_9e0a7dd10be748dcb89123dd08b4abdf~mv2.jpg"
     last = "a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg"
     body = f"""<article class="story">
+<div class="leaf leaf-top" aria-hidden="true"></div><div class="leaf leaf-side" aria-hidden="true"></div><div class="leaf leaf-right" aria-hidden="true"></div>
 <div class="col">
 <h1>Our Story</h1>
 <p class="intro">Madras Terrace Architects was born from a simple belief: architecture should do more than create buildings. It should create spaces that enrich lives, respect nature and stand the test of time.</p>
@@ -380,7 +381,7 @@ def page_story():
 </article>"""
     write("/our-story", layout("/our-story", "Our Story | Madras Terrace Architects, Chennai",
           "The story of Madras Terrace Architects, Chennai: climate-responsive, sustainable design rooted in traditional South Indian architecture and made for modern living.",
-          body, og_image=img(last, 1200)))
+          body, og_image=img(last, 1200), body_cls="storybook"))
 
 def page_philosophy():
     items = [
@@ -753,13 +754,21 @@ th{background:#f4f4f4}
 .related{margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
+/* Our Story: recycled paper, leaves at the edges, water along the bottom */
+.storybook{background:#f4eddf url(/img/story-paper.webp) 0 0/500px;position:relative;isolation:isolate;overflow-x:clip}
+.storybook::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:400px;background:url(/img/story-water.webp) 50% 100%/max(100%,1440px) 400px no-repeat}
+.storybook footer{margin-top:0;border-top:0;color:#14262f;padding-top:60px}
+.leaf{position:absolute;z-index:-1;pointer-events:none;background-size:contain;background-repeat:no-repeat}
+.leaf-top{top:0;right:0;width:min(31vw,470px);aspect-ratio:900/760;background-image:url(/img/story-leaves-top.webp)}
+.leaf-side{top:820px;left:0;width:min(19vw,330px);aspect-ratio:620/900;background-image:url(/img/story-leaves-side.webp)}
+.leaf-right{top:1560px;right:0;width:min(19vw,330px);aspect-ratio:620/900;background-image:url(/img/story-leaves-side.webp);transform:scaleX(-1)}
 .story{padding-top:64px;font-size:19px;line-height:1.75}
 .story .col{max-width:720px;margin:0 auto;padding:0 20px}
 .story h1{margin:0 0 40px;font-size:clamp(28px,4vw,38px);line-height:1.2;letter-spacing:.08em;text-transform:uppercase}
 .story p{margin:0 0 30px}
 .story .intro{font-size:clamp(21px,2.4vw,25px);line-height:1.55;margin-bottom:56px}
 .story figure{margin:0}
-.story img{width:100%;height:auto;object-fit:cover;filter:saturate(.68) sepia(.12)}
+.story img{width:100%;height:auto;object-fit:cover;filter:saturate(.68) sepia(.12);mix-blend-mode:multiply}
 .story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:48px;align-items:center}
 .story .beside img{aspect-ratio:1}
 .story .court{margin:56px 0;max-width:580px}
@@ -767,7 +776,8 @@ th{background:#f4f4f4}
 .story .full{margin-top:80px}
 .story .full img{aspect-ratio:2/1;object-position:50% 12%}
 .story .close{text-align:center;padding:64px 20px 56px}
-.story .who{margin:0 0 12px;color:var(--mute)}
+.story .who{margin:0 0 12px;color:#333}
+.storybook .top nav a[aria-current]{color:#5f5f5f}
 .story .motto{margin:0;font-size:clamp(23px,3vw,32px);line-height:1.4;text-wrap:balance}
 .menu-btn{display:none}
 .totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;
@@ -797,6 +807,12 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .js .top nav{display:none}
  .js .top.open nav{display:flex}
  .top nav a{border-top:0;border-bottom:1px solid var(--line);padding:13px 0}
+ .storybook .top{background:#f4eddf url(/img/story-paper.webp) 0 0/500px}
+ .storybook::after{height:330px;background-position:-70px 100%;background-size:1200px 330px}
+ .leaf-top{top:62px;width:150px}
+ .leaf-side,.leaf-right{display:none}
+ .story .beside figure{position:relative}
+ .story .beside figure::after{content:"";position:absolute;left:calc(100% + 10px);bottom:0;width:calc((100vw - 40px)*.3 + 10px);aspect-ratio:620/900;background:url(/img/story-leaves-side.webp) 0 0/contain no-repeat;transform:scaleX(-1)}
  .story{padding-top:34px;font-size:18px;line-height:1.7}
  .story h1{margin-bottom:28px}.story .intro{margin-bottom:36px}
  .story .beside{display:block;padding:0 20px;margin-bottom:0}

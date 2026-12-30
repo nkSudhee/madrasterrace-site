@@ -29,7 +29,8 @@ def public_id(i):
 
 # Photos stored in static/img as <name>-<width>.jpg (not on Wix). Use them as "local:<name>".
 LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), "eco-friendly-house": (2448, 3264),
-         "skylit-interior": (2000, 1360), "courtyard-house": (1088, 1300)}  # courtyard-house: 480 and 800 only (small original), so ask for w <= 800
+         "skylit-interior": (2000, 1360), "courtyard-house": (1088, 1300),
+         "beams-and-swing": (1070, 1290)}  # courtyard-house, beams-and-swing: 480 and 800 only, so ask for w <= 800
 LOCAL_WIDTHS = (480, 800, 1200)
 
 def img(i, w=900, square=False):
@@ -351,7 +352,7 @@ def page_home():
 
 def page_story():
     # Text is final copy: keep it word for word. About 70% text, 4 muted photos of our own projects.
-    roof = "02ac2d_9939bb0f7c884962a25c331b8b558c4f~mv2.jpg"
+    beams = "local:beams-and-swing"
     court = "local:courtyard-house"
     skylit = "local:skylit-interior"
     last = "a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg"
@@ -366,7 +367,7 @@ def page_story():
 <p>Rooted in Chennai, a city with a rich architectural heritage and a distinctive tropical climate, we believe that good architecture begins with understanding its surroundings. The movement of the sun, the direction of the wind, the character of the land and the way people live are all integral to the way we design.</p>
 <p>Our approach draws inspiration from traditional South Indian architecture, particularly the timeless wisdom of the Madras Terrace roof, courtyards, shaded verandahs and naturally ventilated spaces. We reinterpret these principles through contemporary design, creating architecture that is both relevant to modern living and deeply connected to its roots.</p>
 </div>
-<figure>{pic(roof, 720, "Room with exposed dark timber beams across the ceiling, by Madras Terrace", "(max-width:760px) 70vw, 300px")}</figure>
+<figure>{pic(beams, 800, "Home interior by Madras Terrace with dark ceiling beams, tall polished columns and a traditional swing on brass chains", "(max-width:760px) 70vw, 320px")}</figure>
 </div>
 <div class="col">
 <p>At Madras Terrace Architects, we believe that sustainability is not an added feature of architecture. It is the foundation of good design. We strive to work with nature rather than against it, incorporating climate-responsive planning, natural materials, efficient use of resources and thoughtful landscape integration into our projects.</p>
@@ -772,8 +773,7 @@ th{background:#f4f4f4}
 .story .intro{font-size:clamp(21px,2.4vw,25px);line-height:1.55;margin-bottom:56px}
 .story figure{margin:0}
 .story img{width:100%;height:auto;object-fit:cover;filter:saturate(.68) sepia(.12);mix-blend-mode:multiply}
-.story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:48px;align-items:center}
-.story .beside img{aspect-ratio:1}
+.story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:44px;align-items:center}
 .story .court{margin:56px 0;max-width:500px}
 .story .inside{margin:56px 0}
 .story .full{margin-top:80px}

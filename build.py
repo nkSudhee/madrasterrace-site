@@ -28,7 +28,8 @@ def public_id(i):
     return CLOUDINARY_FOLDER + "/" + re.sub(r"[^A-Za-z0-9_-]", "_", i.rsplit(".", 1)[0])
 
 # Photos stored in static/img as <name>-<width>.jpg (not on Wix). Use them as "local:<name>".
-LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), "eco-friendly-house": (2448, 3264)}
+LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), "eco-friendly-house": (2448, 3264),
+         "courtyard-house": (1088, 1300)}  # courtyard-house: 480 and 800 only (small original), so ask for w <= 800
 LOCAL_WIDTHS = (480, 800, 1200)
 
 def img(i, w=900, square=False):
@@ -351,7 +352,7 @@ def page_home():
 def page_story():
     # Text is final copy: keep it word for word. About 70% text, 3 muted photos of our own projects.
     roof = "02ac2d_9939bb0f7c884962a25c331b8b558c4f~mv2.jpg"
-    court = "02ac2d_9e0a7dd10be748dcb89123dd08b4abdf~mv2.jpg"
+    court = "local:courtyard-house"
     last = "a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg"
     body = f"""<article class="story">
 <div class="leaf leaf-top" aria-hidden="true"></div><div class="leaf leaf-side" aria-hidden="true"></div><div class="leaf leaf-right" aria-hidden="true"></div>
@@ -368,7 +369,7 @@ def page_story():
 </div>
 <div class="col">
 <p>At Madras Terrace Architects, we believe that sustainability is not an added feature of architecture. It is the foundation of good design. We strive to work with nature rather than against it, incorporating climate-responsive planning, natural materials, efficient use of resources and thoughtful landscape integration into our projects.</p>
-<figure class="court">{pic(court, 1200, "Open-air court of a beach bungalow by Madras Terrace, with planting, columns and shaded verandahs around a pool", "(max-width:760px) 100vw, 680px")}</figure>
+<figure class="court">{pic(court, 800, "Courtyard House by Madras Terrace: a young tree growing in an open courtyard, with stone-clad walls and timber windows around it", "(max-width:760px) 100vw, 500px")}</figure>
 <p>Every project begins with listening. Understanding the people, their aspirations, their lifestyle and their relationship with the space allows us to create designs that are meaningful and individual. Whether it is a home, a workplace or an institutional space, we approach each project with curiosity, creativity and attention to detail.</p>
 <p>We value simplicity over excess, functionality over ornamentation and timelessness over passing trends. Our aim is to create spaces that feel comfortable, breathe naturally and become more meaningful with time.</p>
 <p>Architecture, for us, is a continuous exploration of the relationship between people, buildings and the environment. It is about bringing together traditional wisdom and contemporary thinking to create a built environment that is responsible, beautiful and enduring.</p>
@@ -771,8 +772,7 @@ th{background:#f4f4f4}
 .story img{width:100%;height:auto;object-fit:cover;filter:saturate(.68) sepia(.12);mix-blend-mode:multiply}
 .story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:48px;align-items:center}
 .story .beside img{aspect-ratio:1}
-.story .court{margin:56px 0;max-width:580px}
-.story .court img{aspect-ratio:7/6;object-position:0 50%}
+.story .court{margin:56px 0;max-width:500px}
 .story .full{margin-top:80px}
 .story .full img{aspect-ratio:2/1;object-position:50% 12%}
 .story .close{text-align:center;padding:64px 20px 56px}

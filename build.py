@@ -214,7 +214,7 @@ def excerpt(p, n=170):
     return ""
 
 # ------------------------------------------------------------------ layout
-NAV = [("Home", "/"), ("Philosophy", "/philosophy"), ("Explore", "/explore"),
+NAV = [("Home", "/"), ("Our Story", "/our-story"), ("Philosophy", "/philosophy"), ("Explore", "/explore"),
        ("Offerings", "/offerings"), ("Internship", "/internship"), ("Contact Us", "/contact-us")]
 
 CSS_VER = None  # set in main(): changes whenever the CSS changes, so browsers fetch the new file
@@ -338,6 +338,7 @@ def page_home():
 <p class="with">With Business Leadership provided by</p>
 <p><strong>Sudheendra NK</strong>, AMIE (Chartered Engineer), MBA - Strategy &amp; Finance,<br>Gold medallist from IIM-Bangalore, with 30+ years of experience and international exposure, successfully drives every Project from a Budgeting &amp; Execution point of view.</p>
 <p><strong>G Sathya Keerthy</strong>, with 30+ years of Legal Expertise and Government Liaisoning<br>which is very much required for Building Approvals, Services Connections for Electricity, Water &amp; Sewage, Police Permissions, and Insurance.</p>
+<p><a class="more" href="/our-story">Read our story</a></p>
 <h3>Contact:</h3>
 <p><a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a><br><a href="tel:+917200090909">+91-72000-90909</a></p>
 </section>"""
@@ -346,6 +347,40 @@ def page_home():
     write("/", layout("/", "Madras Terrace | Eco-Friendly Architects & Renovation Specialists, Chennai",
           "Eco-friendly architects and renovation specialists in Chennai: naturally cool, bright homes and buildings, water reuse, and new life for old houses.",
           body, extra_head=f'<script type="application/ld+json">{ld}</script>'))
+
+def page_story():
+    # Text is final copy: keep it word for word. About 70% text, 3 muted photos of our own projects.
+    roof = "02ac2d_9939bb0f7c884962a25c331b8b558c4f~mv2.jpg"
+    court = "02ac2d_9e0a7dd10be748dcb89123dd08b4abdf~mv2.jpg"
+    last = "a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg"
+    body = f"""<article class="story">
+<div class="col">
+<h1>Our Story</h1>
+<p class="intro">Madras Terrace Architects was born from a simple belief: architecture should do more than create buildings. It should create spaces that enrich lives, respect nature and stand the test of time.</p>
+</div>
+<div class="beside">
+<div>
+<p>Rooted in Chennai, a city with a rich architectural heritage and a distinctive tropical climate, we believe that good architecture begins with understanding its surroundings. The movement of the sun, the direction of the wind, the character of the land and the way people live are all integral to the way we design.</p>
+<p>Our approach draws inspiration from traditional South Indian architecture, particularly the timeless wisdom of the Madras Terrace roof, courtyards, shaded verandahs and naturally ventilated spaces. We reinterpret these principles through contemporary design, creating architecture that is both relevant to modern living and deeply connected to its roots.</p>
+</div>
+<figure>{pic(roof, 720, "Room with exposed dark timber beams across the ceiling, by Madras Terrace", "(max-width:760px) 70vw, 300px")}</figure>
+</div>
+<div class="col">
+<p>At Madras Terrace Architects, we believe that sustainability is not an added feature of architecture. It is the foundation of good design. We strive to work with nature rather than against it, incorporating climate-responsive planning, natural materials, efficient use of resources and thoughtful landscape integration into our projects.</p>
+<figure class="court">{pic(court, 1200, "Open-air court of a beach bungalow by Madras Terrace, with planting, columns and shaded verandahs around a pool", "(max-width:760px) 100vw, 680px")}</figure>
+<p>Every project begins with listening. Understanding the people, their aspirations, their lifestyle and their relationship with the space allows us to create designs that are meaningful and individual. Whether it is a home, a workplace or an institutional space, we approach each project with curiosity, creativity and attention to detail.</p>
+<p>We value simplicity over excess, functionality over ornamentation and timelessness over passing trends. Our aim is to create spaces that feel comfortable, breathe naturally and become more meaningful with time.</p>
+<p>Architecture, for us, is a continuous exploration of the relationship between people, buildings and the environment. It is about bringing together traditional wisdom and contemporary thinking to create a built environment that is responsible, beautiful and enduring.</p>
+</div>
+<figure class="full">{pic(last, 1600, "House in Mandaveli, Chennai by Madras Terrace, with timber cladding and windows, shaded by a large tree", "100vw")}</figure>
+<div class="close">
+<p class="who">Madras Terrace Architects</p>
+<p class="motto">Rooted in tradition. Designed for tomorrow.</p>
+</div>
+</article>"""
+    write("/our-story", layout("/our-story", "Our Story | Madras Terrace Architects, Chennai",
+          "The story of Madras Terrace Architects, Chennai: climate-responsive, sustainable design rooted in traditional South Indian architecture and made for modern living.",
+          body, og_image=img(last, 1200)))
 
 def page_philosophy():
     items = [
@@ -529,7 +564,7 @@ def page_404():
         '<section class="wrap"><h1>Page not found</h1><p>Try the <a href="/">home page</a> or <a href="/explore">Explore</a>.</p></section>'))
 
 def sitemap(tags):
-    urls = ["/", "/philosophy", "/explore", "/offerings", "/architecture", "/interiors", "/renovation",
+    urls = ["/", "/our-story", "/philosophy", "/explore", "/offerings", "/architecture", "/interiors", "/renovation",
             "/internship", "/junior-architect", "/site-engineer", "/contact-us"]
     urls += [f"/explore/categories/{s}" for _, s in CATS] + [f"/explore/tags/{slugify(t)}" for t in tags]
     today = datetime.date.today().isoformat()
@@ -718,6 +753,22 @@ th{background:#f4f4f4}
 .related{margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
+.story{padding-top:64px;font-size:19px;line-height:1.75}
+.story .col{max-width:720px;margin:0 auto;padding:0 20px}
+.story h1{margin:0 0 40px;font-size:clamp(28px,4vw,38px);line-height:1.2;letter-spacing:.08em;text-transform:uppercase}
+.story p{margin:0 0 30px}
+.story .intro{font-size:clamp(21px,2.4vw,25px);line-height:1.55;margin-bottom:56px}
+.story figure{margin:0}
+.story img{width:100%;height:auto;object-fit:cover;filter:saturate(.68) sepia(.12)}
+.story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:48px;align-items:center}
+.story .beside img{aspect-ratio:1}
+.story .court{margin:56px 0;max-width:580px}
+.story .court img{aspect-ratio:7/6;object-position:0 50%}
+.story .full{margin-top:80px}
+.story .full img{aspect-ratio:2/1;object-position:50% 12%}
+.story .close{text-align:center;padding:64px 20px 56px}
+.story .who{margin:0 0 12px;color:var(--mute)}
+.story .motto{margin:0;font-size:clamp(23px,3vw,32px);line-height:1.4;text-wrap:balance}
 .menu-btn{display:none}
 .totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;
  display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);
@@ -746,6 +797,12 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .js .top nav{display:none}
  .js .top.open nav{display:flex}
  .top nav a{border-top:0;border-bottom:1px solid var(--line);padding:13px 0}
+ .story{padding-top:34px;font-size:18px;line-height:1.7}
+ .story h1{margin-bottom:28px}.story .intro{margin-bottom:36px}
+ .story .beside{display:block;padding:0 20px;margin-bottom:0}
+ .story .beside figure{width:70%;margin:10px 0 40px}
+ .story .court{margin:40px 0}.story .full{margin-top:50px}
+ .story .full img{aspect-ratio:8/5;object-position:50% 0}
  .hero{grid-template-columns:1fr;gap:24px;padding-top:14px}
  .hero-photo{margin:0 -20px}
  .hero-photo img{aspect-ratio:4/5;object-fit:cover;object-position:50% 45%}}
@@ -762,7 +819,7 @@ def main():
     global CSS_VER
     import hashlib
     CSS_VER = hashlib.sha1((CSS + JS).encode()).hexdigest()[:8]
-    page_home(); page_philosophy(); page_offerings()
+    page_home(); page_story(); page_philosophy(); page_offerings()
     page_gallery("/architecture", "Architecture Projects in Chennai | Madras Terrace",
                  "Houses, commercial buildings and institutions designed by Madras Terrace Architects, Chennai.", ARCH,
                  "Architecture projects", "Architecture project by Madras Terrace")

@@ -190,7 +190,7 @@
     g.append(el('p', {}, 'Checking your application. This can take a minute, so please keep this page open.'));
     dirty = true;
     save().then(function () { return call('POST', 'submit', { role: role }); }).then(function (r) {
-      if (r.done) { app.status = 'submitted'; dirty = false; done(); } else { app.alerted = true; alertAbout(r.alert); }
+      if (r.done) { app.status = 'submitted'; dirty = false; done(); } else { app.alerted = true; Object.assign(W, r.text); alertAbout(r.alert); }
       toTop();
     }).catch(function (e) {
       b.disabled = false; b.textContent = ''; b.append(T('finish.submit')); g.textContent = '';

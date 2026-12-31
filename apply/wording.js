@@ -80,10 +80,16 @@ for (const [role, R] of Object.entries(ROLES)) {
 
 // key -> wording for one environment
 const now = env => { const t = texts.get(env, 'form'); return Object.fromEntries(LIST.map(x => [x.key, t.has(x.key) ? t.get(x.key) : x.orig])); };
+// Messages only some candidates may read, such as the one with a phone number for those on the shortlist. They are sent
+// only to the candidate they are for, and are never listed in public.
+const secret = key => /^(status|alert)\./.test(key);
+const only = (env, start) => Object.fromEntries(Object.entries(now(env)).filter(([k]) => k.startsWith(start)));
+// What one visitor's page gets. app: their own application, if they have one
+const visible = (env, app) => ({ ...Object.fromEntries(Object.entries(now(env)).filter(([k]) => !secret(k))), ...(app && app.status === 'submitted' ? only(env, `status.${app.told || 'received'}.`) : {}) });
 // A role with its labels, help and situations as they are worded now, in plain text
 function role(env, name) {
   const w = now(env), t = k => textOf(w[k] || ''), R = ROLES[name];
   return { ...R, title: t(name + '.title'), fields: R.fields.map(f => ({ ...f, label: t(`field.${f.key}.label`), help: f.help ? t(`field.${f.key}.help`) || undefined : undefined, helps: !!f.help })),
     situations: (R.situations || []).map(([, opts], i) => [t(`${name}.s${i}`), opts.map((_, j) => t(`${name}.s${i}.${j}`))]) };
 }
-module.exports = { list: () => LIST, now, role, roleOf: key => Object.keys(ROLES).find(r => key.startsWith(r + '.')) || (/^topic\.(costing|quantity|sitework|quality)$/.test(key) ? 'site-engineer' : 'internship') };
+module.exports = { list: () => LIST, now, only, visible, secret, role, roleOf: key => Object.keys(ROLES).find(r => key.startsWith(r + '.')) || (/^topic\.(costing|quantity|sitework|quality)$/.test(key) ? 'site-engineer' : 'internship') };

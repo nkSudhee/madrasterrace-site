@@ -50,7 +50,9 @@ module.exports = function edit({ live, stage, apply }) {
     res.set('Cache-Control', 'public, max-age=31536000, immutable').type(path.extname(req.params.f)).send(ASSETS[req.params.f].b);
   });
   // The wording staging shows now, beside the wording in the code. Used to copy settled edits back into the code.
-  r.get('/changes.json', (req, res) => res.json(texts.rows().filter(x => x.draft != null).map(x => ({ page: x.page, key: x.key, original: x.orig, edited: x.draft, published: x.draft === x.live, lost: lost(x) }))));
+  // Anyone can open this, so messages meant for only some candidates are named without their text. Never copy those into
+  // the code either: the repository is public.
+  r.get('/changes.json', (req, res) => res.json(texts.rows().filter(x => x.draft != null).map(x => x.page === 'form' && wording.secret(x.key) ? { page: x.page, key: x.key, private: true } : ({ page: x.page, key: x.key, original: x.orig, edited: x.draft, published: x.draft === x.live, lost: lost(x) }))));
 
   const shell = (title, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${title} | Madras Terrace</title><link rel="stylesheet" href="/style.css">${HEAD}</head><body class="mte-home">${body}</body></html>`;
   r.use((req, res, next) => {

@@ -132,12 +132,12 @@ module.exports = function apply({ liveHosts }) {
   const files = async id => (await q('SELECT kind, length(data) AS size FROM careers.files WHERE application_id=$1', [id])).rows;
   const publicApp = async a => a && { ref: a.ref, status: a.status, details: a.details, questions: a.questions, answers: a.answers, typing: a.typing, situations: a.situations,
     portfolioBy: a.portfolio_by, portfolioLink: a.portfolio_link, portfolioNote: a.portfolio_note, aiUse: a.ai_use, aiNote: a.ai_note, alerted: !!a.alerted_at, portfolioReceived: a.portfolio_received, told: a.told, files: await files(a.id) };
-  const form = (env, role) => { const { title, portfolio, fields, situations } = wording.role(env, role); return { role, title, portfolio, fields, situations, everyone: everyone[role] || 0, text: wording.now(env) }; };
+  const form = (env, role, text) => { const { title, portfolio, fields, situations } = wording.role(env, role); return { role, title, portfolio, fields, situations, everyone: everyone[role] || 0, text }; };
 
   r.get('/api/state', wrap(async (req, res) => {
     const role = roleOf(req.query.role); req.user = userOf(req);
     const a = req.user && await mine(req, role);
-    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(envOf(req), role), app: a ? await publicApp(a) : null, open: open.has(role) });
+    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(envOf(req), role, wording.visible(envOf(req), a)), app: a ? await publicApp(a) : null, open: open.has(role) });
   }));
 
   async function draw(role) {
@@ -266,7 +266,7 @@ module.exports = function apply({ liveHosts }) {
         const flagged = out && out.ai.band === 'high' ? out.ai.questions.filter(n => a.questions[n - 1].topic !== 'sketch') : [];
         if (flagged.length) {
           await q('UPDATE careers.applications SET alerted_at=now(), first_answers=answers, first_review=$2 WHERE id=$1', [a.id, JSON.stringify(out)]);
-          return res.json({ alert: flagged });
+          return res.json({ alert: flagged, text: wording.only(a.env, 'alert.') });
         }
       }
       await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), first_review=COALESCE($2, first_review) WHERE id=$1", [a.id, out && JSON.stringify(out)]);
@@ -386,6 +386,6 @@ module.exports = function apply({ liveHosts }) {
     return role && store && open.has(role) ? formPage(file, role) : null;
   }
   // A made-up candidate, for reading and editing the whole form on /edit
-  const sample = role => ({ user: { email: 'candidate@example.com', name: '' }, form: form('staging', role), topics: ROLES[role].topics });
+  const sample = role => ({ user: { email: 'candidate@example.com', name: '' }, form: form('staging', role, wording.now('staging')), topics: ROLES[role].topics });
   return { router: r, page, formPage, sample, auth: { userOf, isDirector, origin, envOf, ready: () => !!store && GOOGLE } };
 };

@@ -23,6 +23,8 @@ async function start(p) {
   await p.query(SCHEMA);
   await p.query("INSERT INTO site.settings VALUES ('id',$1) ON CONFLICT DO NOTHING", [crypto.randomUUID()]);
   id = (await p.query("SELECT value FROM site.settings WHERE key='id'")).rows[0].value;
+  // One typing slip, 31 Dec 2026. Can be removed once it has run on staging.
+  await p.query("UPDATE site.texts SET draft=replace(draft,'too!.','too!') WHERE page='form' AND key='intro.delete' AND draft LIKE '%too!.'");
   const first = !pool; pool = p; await load();
   // The live site is a separate service on the same database, so look for newly published wording
   if (first) setInterval(() => load().catch(e => console.error('edit: reading texts', e.message)), 20000).unref();

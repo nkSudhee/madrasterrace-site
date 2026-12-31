@@ -23,7 +23,9 @@ This repository is public: questions, scoring guides and applications live only 
 
 ## Edit page
 `edit/` is the directors' page at https://new.madrasterrace.in/edit: tap a text, change it, Save. It uses the sign-in and the database of the application form.
-- Saving shows on staging at once. "Publish" there shows it on the live site, once the live service has the same `DATABASE_URL`.
+- Saving shows on staging at once. To put it on the live site, a director opens https://www.madrasterrace.com/edit ("Copy to the live website" on the edit page). It fetches the wording and the question bank from staging, lists every difference, and copies only what is ticked. See `edit/copy.js`.
+- **Staging and live have separate databases**, so applications on the live site never mix with trial ones. Applications are never copied. Both services must have the same `GOOGLE_CLIENT_SECRET`: the two sites use it to recognise each other.
+- New draft questions stay on staging. A question copied once is remembered (`questions.origin`), so a later rewording changes it instead of adding another.
 - Edits live in the database (`site.texts`), beside the original wording. `server.js` puts them into the page before sending it, so search engines read them. Without the database, or without an edit, a page is sent exactly as `build.py` made it.
 - **Before changing a text in `build.py`, `content/` or `apply/wording.js`, look at https://new.madrasterrace.in/edit/changes.json.** It lists every edited text, except the words of private messages (`status.*`, `alert.*`): those are marked `private`, are readable only by a signed-in director on /edit, and must never be copied into this public repository. An edit is tied to the original text: if you change that text in the code, the edit stops showing (it is listed on /edit under "Edits that no longer show"). So copy the edited wording into the code when you change that part.
 - The forms' wording is in `apply/wording.js`; the interview questions are in the question bank.

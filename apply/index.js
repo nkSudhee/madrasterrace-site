@@ -16,7 +16,7 @@ const E = process.env;
 const AUTH_URL = E.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = E.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
 const DIRECTORS = new Set((E.DIRECTOR_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean));
-const CONFIGURED = !!(E.DATABASE_URL && E.GOOGLE_CLIENT_ID && E.GOOGLE_CLIENT_SECRET);
+const GOOGLE = !!(E.GOOGLE_CLIENT_ID && E.GOOGLE_CLIENT_SECRET);
 const LIMIT = { portfolio: 15 * 1024 * 1024, sketch: 8 * 1024 * 1024 };
 const DAY = 86400000;
 const bad = (msg, code = 400) => Object.assign(new Error(msg), { code, expose: true });
@@ -27,7 +27,7 @@ const link = f => `/apply/web/${f}?v=${ASSETS[f].v}`;
 
 module.exports = function apply({ liveHosts }) {
   const r = express.Router();
-  let store = null, open = new Set();           // open: roles that show our form
+  let store = null, dbError = '', open = new Set();           // open: roles that show our form
   const q = (sql, args) => store.pool.query(sql, args);
   const hostOf = req => (req.headers.host || '').toLowerCase();
   const envOf = req => liveHosts.has(hostOf(req).split(':')[0]) ? 'live' : 'staging';
@@ -37,11 +37,11 @@ module.exports = function apply({ liveHosts }) {
   // ---------------------------------------------------------------- start-up and housekeeping
   async function refreshOpen() {
     const rows = (await q("SELECT DISTINCT unnest(roles) AS role, topic FROM careers.questions WHERE status='approved'")).rows;
-    open = new Set(Object.keys(ROLES).filter(k => ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
+    open = new Set(Object.keys(ROLES).filter(k => GOOGLE && ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
   }
   async function start() {
     try { store = await db.open(E.DATABASE_URL); await refreshOpen(); console.log('apply: ready, open for', [...open].join(', ') || 'no role yet'); tidy(); }
-    catch (e) { store = null; console.error('apply: database not ready,', e.message); setTimeout(start, 60000).unref(); }
+    catch (e) { store = null; dbError = e.code || 'error'; console.error('apply: database not ready,', e.message); setTimeout(start, 60000).unref(); }
   }
   // Every 6 hours: delete old applications, score any that were missed, prepare AI reference answers
   async function tidy() {
@@ -61,7 +61,7 @@ module.exports = function apply({ liveHosts }) {
       if (x) await q('UPDATE careers.questions SET ai_answers=$2 WHERE id=$1 AND text=$3', [id, JSON.stringify(await ai.reference(plain(x.text))), x.text]);
     } catch (e) { console.error('apply: reference answers', e.message); }
   }
-  if (CONFIGURED) { start(); setInterval(() => store && tidy(), DAY / 4).unref(); setInterval(() => store && refreshOpen().catch(() => {}), 300000).unref(); }
+  if (E.DATABASE_URL) { start(); setInterval(() => store && tidy(), DAY / 4).unref(); setInterval(() => store && refreshOpen().catch(() => {}), 300000).unref(); }
 
   // ---------------------------------------------------------------- sign-in with Google
   const sign = v => crypto.createHmac('sha256', store.secret).update(v).digest('base64url');
@@ -82,7 +82,9 @@ module.exports = function apply({ liveHosts }) {
   const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   r.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
-    if (!store) return res.status(503).type('text').send('Applications are not open yet.');
+    // Which parts are set up, for checking the setup from outside. Yes or no only, never any values.
+    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), directors: DIRECTORS.size > 0, open: [...open] });
+    if (!store || !GOOGLE) return res.status(503).type('text').send('Applications are not open yet.');
     // Changes are accepted only from our own pages
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin(req)) return res.status(403).json({ error: 'Please reload the page and try again.' });
     next();

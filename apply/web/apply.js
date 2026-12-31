@@ -211,7 +211,15 @@
     show(P('h1', {}, 'done.title'),
       P('p', {}, 'done.received', { 'reference number': ref }),
       EDIT || app.portfolioBy === 'email' ? P('p', { class: 'note' }, 'done.email', { 'our email': mail, 'reference number': ref }) : null,
-      P('p', {}, 'done.next'), EDIT ? null : who());
+      P('p', {}, 'done.next'), P('p', {}, 'done.back'), EDIT ? null : who());
+  }
+  // A candidate who comes back after submitting. kind: received | shortlist | decline
+  function standing(kind) {
+    var k = 'status.' + kind + '.', no = { 'reference number': ref };
+    show.apply(null, [P('h1', {}, k + 'title'), P('p', {}, k + 'body', no)].concat(
+      kind === 'received' && !EDIT && app.portfolioBy === 'email' && !app.portfolioReceived ? P('p', { class: 'note' }, 'done.email', { 'our email': mail, 'reference number': ref }) : null,
+      kind === 'decline' ? [P('p', {}, k + 'tips'), el.apply(null, ['ul', {}].concat([1, 2, 3, 4].map(function (n) { return P('li', {}, k + 'tip' + n); }))), P('p', {}, k + 'again')] : null,
+      EDIT ? null : who()));
   }
   function who() {
     return el('p', { class: 'help' }, 'Signed in as ' + S.user.email + '. ', el('button', { type: 'button', class: 'link', onclick: function () { call('POST', 'logout', {}).then(function () { location.reload(); }); } }, 'Sign out'));
@@ -250,6 +258,9 @@
     });
     screen('Shown only when the answers look AI-written', function () { alertAbout([]); });
     screen('After submitting', done);
+    screen('Signing in again later: received', function () { standing('received'); });
+    screen('Signing in again: you pressed "Shortlisted"', function () { standing('shortlist'); });
+    screen('Signing in again: you pressed "Not taken forward"', function () { standing('decline'); });
     show(all);
     [].forEach.call(root.querySelectorAll('input,textarea'), function (i) { i.disabled = true; });
     document.dispatchEvent(new Event('mte-ready'));
@@ -258,7 +269,7 @@
   else call('GET', 'state?role=' + role).then(function (s) {
     S = s; form = s.form; W = form.text; app = s.app;
     if (!s.user || !app) return intro();
-    if (app.status !== 'draft') return done();
+    if (app.status !== 'draft') return standing(app.told || 'received');
     build();
     try { step = Math.min(steps.length - 1, Number(sessionStorage.getItem('ap-step-' + app.ref)) || 0); } catch (e) {}
     draw();

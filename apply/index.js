@@ -131,7 +131,7 @@ module.exports = function apply({ liveHosts }) {
   const mine = async (req, role) => (await q('SELECT * FROM careers.applications WHERE env=$1 AND role=$2 AND google_sub=$3', [envOf(req), role, req.user.sub])).rows[0];
   const files = async id => (await q('SELECT kind, length(data) AS size FROM careers.files WHERE application_id=$1', [id])).rows;
   const publicApp = async a => a && { ref: a.ref, status: a.status, details: a.details, questions: a.questions, answers: a.answers, typing: a.typing, situations: a.situations,
-    portfolioBy: a.portfolio_by, portfolioLink: a.portfolio_link, portfolioNote: a.portfolio_note, aiUse: a.ai_use, aiNote: a.ai_note, alerted: !!a.alerted_at, files: await files(a.id) };
+    portfolioBy: a.portfolio_by, portfolioLink: a.portfolio_link, portfolioNote: a.portfolio_note, aiUse: a.ai_use, aiNote: a.ai_note, alerted: !!a.alerted_at, portfolioReceived: a.portfolio_received, told: a.told, files: await files(a.id) };
   const form = (env, role) => { const { title, portfolio, fields, situations } = wording.role(env, role); return { role, title, portfolio, fields, situations, everyone: everyone[role] || 0, text: wording.now(env) }; };
 
   r.get('/api/state', wrap(async (req, res) => {
@@ -287,11 +287,11 @@ module.exports = function apply({ liveHosts }) {
   const intId = v => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 2147483647) throw bad('Not found.', 404); return n; };
 
   rv.get('/list', wrap(async (req, res) => {
-    const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, first_review, set_aside, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
+    const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, first_review, set_aside, told, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
       ORDER BY status='submitted' DESC, (review->>'percent')::int DESC NULLS LAST, submitted_at DESC`, [envOf(req)])).rows;
     res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
       list: rows.map(a => ({ id: a.id, ref: a.ref, role: a.role, name: a.details.name || a.email, college: a.details.college, start: a.details.start, days: a.details.days, status: a.status, decision: a.decision,
-        percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : a.first_review && !a.alerted_at ? a.first_review.ai.band : null, alerted: !!a.alerted_at, aside: a.set_aside, run: runs.get(a.id), waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
+        percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : a.first_review && !a.alerted_at ? a.first_review.ai.band : null, alerted: !!a.alerted_at, aside: a.set_aside, told: a.told, run: runs.get(a.id), waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
   }));
   rv.get('/one/:id', wrap(async (req, res) => {
     const a = (await q('SELECT * FROM careers.applications WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req)])).rows[0];
@@ -307,6 +307,12 @@ module.exports = function apply({ liveHosts }) {
   rv.post('/decision/:id', wrap(async (req, res) => {
     const d = req.body.decision; if (![null, 'shortlist', 'hold', 'decline'].includes(d)) throw bad('Unknown decision.');
     await q('UPDATE careers.applications SET decision=$3, decided_by=$4, decided_at=now() WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req), d, req.user.email]);
+    res.json({ ok: true });
+  }));
+  // The one place that changes what a candidate sees. Decisions, scores and setting aside stay private.
+  rv.post('/tell/:id', wrap(async (req, res) => {
+    const t = req.body.told; if (![null, 'shortlist', 'decline'].includes(t)) throw bad('Unknown status.');
+    await q("UPDATE careers.applications SET told=$3 WHERE id=$1 AND env=$2 AND status='submitted'", [intId(req.params.id), envOf(req), t]);
     res.json({ ok: true });
   }));
   rv.post('/portfolio/:id', wrap(async (req, res) => {

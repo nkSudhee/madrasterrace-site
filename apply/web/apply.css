@@ -38,6 +38,7 @@
 .rv .line{display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--line)}.rv .line .row{border-top:0}
 .rv .tick{display:flex;align-items:center;justify-content:center;cursor:pointer}.rv .tick input{width:20px;height:20px;margin:0;accent-color:var(--red)}
 .rv .pickbar{position:sticky;top:0;z-index:2;align-items:center;background:#fffdf8;border:1px solid var(--line);padding:10px 14px}.rv .pickbar[hidden]{display:none}
+.rv .tell{border:1px solid var(--line);background:#fffdf8;padding:14px 16px;margin:0 0 20px}.rv .tell p,.rv .tell .acts{margin:0}.rv .tell .acts{margin-top:12px}
 .rv .row:hover{background:#fffdf8}
 .rv .row b{font-size:19px;font-weight:700}.rv .row small,.rv .dim{color:var(--mute);font-size:15px}
 .rv .num{font-size:25px;font-weight:700;text-align:center}

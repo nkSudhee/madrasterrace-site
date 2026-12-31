@@ -22,6 +22,7 @@
   function btn(t, fn, alt, dis) { return el('button', { type: 'button', class: 'btn' + (alt ? ' alt' : ''), onclick: fn, disabled: dis }, t); }
   function date(s) { return s ? new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
   var BAND = { low: 'AI: Low', medium: 'AI: Medium', high: 'AI: High', unclear: "AI: Can't tell" }, DEC = { shortlist: 'Shortlisted', hold: 'On hold', decline: 'Declined' };
+  var TOLD = { shortlist: 'Shortlisted', decline: 'Not taken forward' };
   var USE = { none: 'No', language: 'Only for grammar or translation', more: 'Yes, for more than grammar or translation' };
   function roleName(r) { return L.roles[r].title.replace('Application for ', ''); }
   function bar(on) {
@@ -62,7 +63,7 @@
       sent.length ? el('div', {}, sent.map(function (a) {
         return el('div', { class: 'line' }, tick(a), el('button', { type: 'button', class: 'row', onclick: function () { one(a.id); } }, el('span', { class: 'num' }, a.percent == null ? '–' : String(a.percent)),
           el('span', {}, el('b', {}, a.name), el('br'), el('small', {}, [roleName(a.role), a.college, a.days && a.days + ' working days', a.start && 'from ' + date(a.start), 'applied ' + date(a.at)].filter(Boolean).join(' · '))),
-          el('span', { class: 'tags' }, a.decision && el('span', { class: 'tag2' + (a.decision === 'shortlist' ? ' yes' : '') }, DEC[a.decision]), a.waiting && el('span', { class: 'tag2' }, 'Portfolio to come by email'), el('span', { class: 'tag2 ' + (a.band || '') }, a.run === 'running' ? 'AI is running…' : a.run === 'failed' ? 'AI did not finish, try again' : a.band ? BAND[a.band] : a.alerted ? 'Alerted: may be AI' : 'No AI estimate'), a.percent == null && !a.run ? el('span', { class: 'tag2' }, 'Not scored') : null)));
+          el('span', { class: 'tags' }, a.told && el('span', { class: 'tag2' }, 'Candidate sees: ' + TOLD[a.told]), a.decision && el('span', { class: 'tag2' + (a.decision === 'shortlist' ? ' yes' : '') }, DEC[a.decision]), a.waiting && el('span', { class: 'tag2' }, 'Portfolio to come by email'), el('span', { class: 'tag2 ' + (a.band || '') }, a.run === 'running' ? 'AI is running…' : a.run === 'failed' ? 'AI did not finish, try again' : a.band ? BAND[a.band] : a.alerted ? 'Alerted: may be AI' : 'No AI estimate'), a.percent == null && !a.run ? el('span', { class: 'tag2' }, 'Not scored') : null)));
       })) : el('p', {}, aside ? 'Nothing is set aside.' : nAside ? 'Nothing here. ' + nAside + ' set aside.' : 'No applications yet.'),
       el('p', { class: 'dim' }, 'AI scores only the applications you choose. The number is its suggested score out of 100. Applications not scored yet come after the scored ones, newest first. The AI estimate does not change the order.' + (drafts ? ' ' + drafts + ' more started but not submitted.' : '')));
     if (L.ai) root.append(el('p', { class: 'dim' }, (L.alert ? 'The alert is on: at Submit, Claude checks for AI-written answers, and a candidate with a high estimate is asked once for original answers. ' : 'The alert is off: nothing is checked when a candidate submits. '),
@@ -77,12 +78,20 @@
     var R = a.review, E = R || (!a.alerted_at && a.first_review), S = R ? R.scores : [], has = function (k) { return a.files.some(function (f) { return f.kind === k; }); }, f = function (k) { return '/apply/api/review/file/' + a.id + '/' + k; };
     function decide(d) { call('POST', 'decision/' + a.id, { decision: a.decision === d ? null : d }).then(function () { one(a.id); }).catch(fail); }
     function go() { run([a.id]).then(function () { one(a.id); }).catch(fail); }
+    function tell(t) {
+      return function () {
+        if (!confirm('When ' + (a.details.name || 'this candidate') + ' signs in again, they will see the "' + (TOLD[t] || 'Received') + '" message. Show this?')) return;
+        call('POST', 'tell/' + a.id, { told: t }).then(function () { one(a.id); }).catch(fail);
+      };
+    }
     var safeLink = /^https?:\/\//i.test(a.portfolio_link || '');
     show(el('button', { type: 'button', class: 'link', onclick: list }, '← All applications'), el('h1', {}, a.details.name || a.email),
       el('p', { class: 'dim' }, roleName(a.role) + ' · ' + a.ref + ' · applied ' + date(a.submitted_at) + (a.decision ? ' · ' + DEC[a.decision] + ' by ' + a.decided_by : '')),
       el('div', { class: 'acts' }, ['shortlist', 'hold', 'decline'].map(function (d) { return btn({ shortlist: 'Shortlist', hold: 'Hold', decline: 'Decline' }[d] + (a.decision === d ? ' ✓' : ''), function () { decide(d); }, a.decision !== d); }).concat(
         btn(a.set_aside ? 'Bring back' : 'Set aside', function () { setAside([a.id], !a.set_aside).then(function () { if (a.set_aside) one(a.id); else list(); }).catch(fail); }, true),
         L.ai && !a.set_aside && (!R || a.run) ? btn(a.run === 'running' ? 'AI is running…' : 'Run with AI', go, false, a.run === 'running') : [])),
+      el('div', { class: 'tell' }, el('p', {}, el('strong', {}, 'The candidate sees: ' + (TOLD[a.told] || 'Received') + '. '), el('span', { class: 'dim' }, 'The buttons above are only for you. These change what the candidate sees when they sign in again. No email is sent.')),
+        el('div', { class: 'acts' }, [['shortlist', 'Show “Shortlisted”'], ['decline', 'Show “Not taken forward”'], [null, 'Back to “Received”']].filter(function (x) { return x[0] !== (a.told || null); }).map(function (x) { return btn(x[1], tell(x[0]), true); }))),
       a.set_aside ? el('p', { class: 'note' }, 'This application is set aside. It stays out of the main list until you bring it back.') : null,
       a.run === 'failed' ? el('p', { class: 'note' }, 'AI did not finish this time. Please try again in a few minutes.') : null,
       R && R.tried_to_influence ? el('p', { class: 'note' }, 'This candidate wrote something in the answers that tries to influence the scoring. Please read them yourself.') : null,

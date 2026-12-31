@@ -274,7 +274,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 <main id="main">
 {body}
 </main>
-<footer>&copy; {YEAR} by Madras Terrace</footer>
+<footer>&copy; {YEAR} by Madras Terrace &middot; <a href="/privacy">Privacy</a></footer>
 {CHAT if STAGING and path.strip("/") not in FORMS else ""}
 <a class="totop" href="#top" aria-label="Back to top">&uarr;</a>
 </body>
@@ -521,6 +521,40 @@ def page_contact():
     write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))
 
+# Also linked from Google's sign-in screen. It must stay true to what apply/ does: change both together.
+def page_privacy():
+    mail = '<a href="mailto:info@madrasterrace.com">info@madrasterrace.com</a>'
+    body = f"""<article class="wrap post">
+<h1>Privacy</h1>
+<p>This page says what information Madras Terrace collects through this website, why, and how to have it deleted.</p>
+<h2>When you look around the website</h2>
+<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. Our hosting company may keep short technical records of visits.</p>
+<h2>When you write to us or call us</h2>
+<p>We use what you tell us to reply to you and to work on your project.</p>
+<h2>When you apply for an internship or a job</h2>
+<p>You sign in with Google on our application form. Google gives us your name, email address and a Google account number, so that we know who is applying. We do not see your password, and we do not get access to your Gmail, Drive, contacts or anything else in your Google account. We use these details only for your application.</p>
+<p>We also keep:</p>
+<ul>
+<li>what you enter in the form, such as your mobile number, college, answers and sketch</li>
+<li>your portfolio, if you upload it or give us a link</li>
+<li>how each answer was entered: the time taken and how much was pasted</li>
+<li>any suggested scores, and our decision</li>
+</ul>
+<p>Your answers save as you type, so we also hold applications that were started but not submitted. A cookie keeps you signed in for up to 7 days. It is not used for anything else.</p>
+<h2>How we use AI</h2>
+<p>When you submit, your answers may be checked by Claude, an AI service from Anthropic, for signs that AI wrote them. We may also ask it to suggest scores for your answers and sketch. We send it the questions, your answers, how they were entered and, for scoring, your sketch. We do not send it your name, contact details, college or portfolio, so please do not write them inside your answers. AI only suggests. The Principal Architect makes every decision.</p>
+<h2>Who can see your application</h2>
+<p>Only the directors of Madras Terrace. We do not sell your information. The companies that run the services we use, such as website hosting, Google and Anthropic, handle it for us so that the form can work.</p>
+<h2>How long we keep it</h2>
+<p>We delete applications from this website 12 months after they were started. If we shortlist you, we may keep yours for longer.</p>
+<h2>To see, correct or delete your information</h2>
+<p>Write to {mail} from the email address you applied with. Tell us if you also emailed us your portfolio, so that we can delete that too.</p>
+<p>Madras Terrace, #702, Anna Salai, Mount Casa Blanca, Chennai 600 006.</p>
+<p>Last updated: 31 December 2026</p>
+</article>"""
+    write("/privacy", layout("/privacy", "Privacy | Madras Terrace Architects, Chennai",
+          "What information Madras Terrace collects through this website and its application forms, why, and how to have it deleted.", body))
+
 def card(p):
     im = first_image(p)
     # Title first, then byline, photo and excerpt; the title link covers the whole card so a tap anywhere opens it.
@@ -582,7 +616,7 @@ def page_404():
 
 def sitemap(tags):
     urls = ["/", "/our-story", "/philosophy", "/explore", "/offerings", "/architecture", "/interiors", "/renovation",
-            "/internship", "/junior-architect", "/site-engineer", "/contact-us"]
+            "/internship", "/junior-architect", "/site-engineer", "/contact-us", "/privacy"]
     urls += [f"/explore/categories/{s}" for _, s in CATS] + [f"/explore/tags/{slugify(t)}" for t in tags]
     today = datetime.date.today().isoformat()
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -817,6 +851,7 @@ th{background:#efe8d9}
 .lb .nx{right:0;top:50%;transform:translateY(-50%)}
 .lb .ct{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:15px;color:#ccc}
 footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+footer a{color:inherit}
 @media (max-width:760px){.split{grid-template-columns:1fr}.split .green,.split .blue{padding:28px 20px}.offer .row{grid-template-columns:minmax(0,1fr);grid-template-areas:"hd" "imgs" "tx";grid-template-rows:none}.offer .imgs{margin-bottom:18px}.post-card{grid-template-columns:1fr;grid-template-areas:"title" "meta" "th" "ex" "more";grid-template-rows:none}
  .post-card .th{margin:0 0 12px}
  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:6px;
@@ -867,7 +902,7 @@ def main():
                  "Interior design for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
                  "Interior design projects", "Interior design by Madras Terrace")
     # /projects is hidden for now: server.js redirects it to /offerings
-    page_renovation(); page_forms(); page_contact()
+    page_renovation(); page_forms(); page_contact(); page_privacy()
     tags = page_explore(); page_posts(); page_404(); sitemap(tags)
     # every menu link must have a page
     missing = [h for _, h in NAV if not os.path.exists(os.path.join(OUT, h.strip("/"), "index.html"))]

@@ -19,6 +19,7 @@ add('intro.ownwords', 'Answer in your own words. You may use AI only to correct 
 line('intro.infoTitle', 'Your information');
 add('intro.info', 'We collect what you enter here, your Google name and email address, and how each answer was entered (time taken and pasted text). Only the directors of Madras Terrace can see it. Claude, an AI service from Anthropic, helps us review the answers and the sketch; we do not send it your contact details or portfolio. A person makes every decision.', { keep: true, warn: PRIVACY });
 add('intro.delete', `If you are not selected, we delete your application after 12 months. To have it deleted earlier, write to ${MAIL}.`, { keep: true, warn: PRIVACY });
+add('intro.ai', 'We use AI to help us filter your answers, but the Principal Architect makes every decision. We keep applications for up to 12 months.', { keep: true, warn: PRIVACY });
 line('intro.signin', 'Sign in with Google to apply');
 add('intro.signinWhy', 'We ask you to sign in so that we know who is applying. We do not get access to your Google account.');
 add('intro.agree', 'I agree to Madras Terrace using this information to consider my application.', { keep: true, warn: PRIVACY });

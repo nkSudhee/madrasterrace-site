@@ -70,6 +70,8 @@
       el('button', { type: 'button', class: 'link', onclick: function () { call('POST', 'alert', { on: !L.alert }).then(list).catch(fail); } }, L.alert ? 'Turn it off' : 'Turn it on')));
     root.append(el('p', { class: 'dim' }, L.chat === 'not set' ? 'Google Chat messages for new applications are not set up yet.' : ['Google Chat messages for new applications: ' + L.chat + '. ',
       el('button', { type: 'button', class: 'link', onclick: function (e) { var b = e.target; b.disabled = true; call('POST', 'chat-test', {}).then(function () { alert('Sent. Please look in Google Chat.'); }, fail).then(list); } }, 'Send a trial message')]));
+    root.append(el('p', { class: 'dim' }, L.office === 'not set' ? 'Office system alerts for new applications are not set up yet.' : ['Office system alerts for new applications: ' + L.office + '. ',
+      el('button', { type: 'button', class: 'link', onclick: function (e) { var b = e.target; b.disabled = true; call('POST', 'office-test', {}).then(function () { alert('Sent. Please look at the bell and your tasks in the office system.'); }, fail).then(list); } }, 'Send a trial alert')]));
     tell();
     if (L.list.some(function (a) { return a.run === 'running'; })) again('list', function (d) { L = d; drawList(); });
   }

@@ -14,6 +14,7 @@ const ai = require('./ai');
 const texts = require('../edit/texts');
 const wording = require('./wording');
 const chat = require('./chat');
+const office = require('./office');
 
 const E = process.env;
 const AUTH_URL = E.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -90,7 +91,7 @@ module.exports = function apply({ liveHosts }) {
   r.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
     // Which parts are set up, for checking the setup from outside. Yes or no only, never any values.
-    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), directors: DIRECTORS.size > 0, chat: chat.state(), open: [...open] });
+    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), directors: DIRECTORS.size > 0, chat: chat.state(), office: office.state(), open: [...open] });
     if (!store || !GOOGLE) return res.status(503).type('text').send('Applications are not open yet.');
     // Changes are accepted only from our own pages
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin(req)) return res.status(403).json({ error: 'Please reload the page and try again.' });
@@ -279,7 +280,10 @@ module.exports = function apply({ liveHosts }) {
       }
       const sent = await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), first_review=COALESCE($2, first_review) WHERE id=$1 AND status='draft'", [a.id, out && JSON.stringify(out)]);
       // Not waited for: the application is in, whatever happens to the message
-      if (sent.rowCount) chat.applied({ test: a.env !== 'live', role: ROLES[role].title.replace('Application for ', ''), name: a.details.name, ref: a.ref, link: origin(req) + '/apply/review?open=' + a.id }).catch(() => {});
+      if (sent.rowCount) {
+        const news = { test: a.env !== 'live', role: ROLES[role].title.replace('Application for ', ''), name: a.details.name, ref: a.ref, link: origin(req) + '/apply/review?open=' + a.id };
+        chat.applied(news).catch(() => {}); office.applied(news).catch(() => {});
+      }
       res.json({ done: true, ref: a.ref });
     } finally { await q('UPDATE careers.applications SET checking_at=NULL WHERE id=$1', [a.id]); }
   }));
@@ -299,7 +303,7 @@ module.exports = function apply({ liveHosts }) {
   rv.get('/list', wrap(async (req, res) => {
     const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, first_review, set_aside, told, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
       ORDER BY status='submitted' DESC, (review->>'percent')::int DESC NULLS LAST, submitted_at DESC`, [envOf(req)])).rows;
-    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), chat: chat.state(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
+    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), chat: chat.state(), office: office.state(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
       list: rows.map(a => ({ id: a.id, ref: a.ref, role: a.role, name: a.details.name || a.email, college: a.details.college, start: a.details.start, days: a.details.days, status: a.status, decision: a.decision,
         percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : a.first_review && !a.alerted_at ? a.first_review.ai.band : null, alerted: !!a.alerted_at, aside: a.set_aside, told: a.told, run: runs.get(a.id), waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
   }));
@@ -331,6 +335,10 @@ module.exports = function apply({ liveHosts }) {
   }));
   rv.post('/chat-test', wrap(async (req, res) => {
     if (!await chat.send((envOf(req) === 'live' ? '' : 'TEST (staging): ') + 'This is a trial message from the applications page. New applications will be announced here.')) throw bad('The message did not go through: ' + chat.state() + '.', 502);
+    res.json({ ok: true });
+  }));
+  rv.post('/office-test', wrap(async (req, res) => {
+    if (!await office.applied({ test: true, role: 'Trial', ref: 'TRIAL-' + Date.now(), link: origin(req) + '/apply/review' }, [0])) throw bad('The alert did not go through: ' + office.state() + '.', 502);
     res.json({ ok: true });
   }));
   rv.post('/alert', wrap(async (req, res) => {

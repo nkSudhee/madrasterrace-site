@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS careers.questions (
   id serial PRIMARY KEY, roles text[] NOT NULL, topic text NOT NULL, text text NOT NULL, guide text NOT NULL DEFAULT '',
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved','retired')),
   uses int NOT NULL DEFAULT 0, ai_answers jsonb, updated_by text, updated_at timestamptz NOT NULL DEFAULT now());
+-- A question shared with a role that does not have its topic: which of that role's topics it counts under, {"site-engineer":"sitework"}
+ALTER TABLE careers.questions ADD COLUMN IF NOT EXISTS role_topics jsonb NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS careers.applications (
   id serial PRIMARY KEY, ref text UNIQUE NOT NULL, env text NOT NULL, role text NOT NULL, google_sub text NOT NULL,
   email text NOT NULL, google_name text, details jsonb NOT NULL DEFAULT '{}', questions jsonb NOT NULL,

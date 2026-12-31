@@ -11,7 +11,7 @@ const { clean, textOf, attr } = require('./html');
 const { site } = require('./pages');
 
 const LIVE_URL = process.env.LIVE_SITE_URL || 'https://www.madrasterrace.com', STAGING_URL = 'https://new.madrasterrace.in';
-const NAMES = { '/': 'Home', '/our-story': 'Our Story', '/philosophy': 'Philosophy', '/explore': 'Explore', '/offerings': 'Offerings', '/renovation': 'Renovation', '/contact-us': 'Contact Us' };
+const NAMES = { '/': 'Home', '/our-story': 'Our Story', '/philosophy': 'Philosophy', '/explore': 'Explore', '/offerings': 'Offerings', '/renovation': 'Renovation', '/contact-us': 'Contact Us', '/privacy': 'Privacy' };
 const bad = (msg, code = 400) => Object.assign(new Error(msg), { code, expose: true });
 const ASSETS = Object.fromEntries(['edit.css', 'edit.js'].map(f => { const b = fs.readFileSync(path.join(__dirname, 'web', f)); return [f, { b, v: crypto.createHash('sha1').update(b).digest('hex').slice(0, 8) }]; }));
 const link = f => `/edit/web/${f}?v=${ASSETS[f].v}`;

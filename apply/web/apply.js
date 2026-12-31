@@ -1,6 +1,6 @@
 // The candidate's side of the application form
 (function () {
-  var root = document.getElementById('apply'), role = root.dataset.role, S, form, app, step = 0, timer = null, dirty = false, saving = null, steps = [], opened = 0;
+  var root = document.getElementById('apply'), role = root.dataset.role, S, form, app, step = 0, timer = null, dirty = false, saving = null, steps = [], opened = 0, W = {}, EDIT = document.documentElement.dataset.edit === 'form';
   function el(tag, attrs) {
     var e = document.createElement(tag), kids = [].slice.call(arguments, 2);
     for (var k in attrs || {}) {
@@ -13,6 +13,20 @@
     kids.forEach(function (c) { if (c != null) e.append(c); });
     return e;
   }
+  // ------------------------------------------------ wording: every sentence has a key, and the directors can change it on /edit
+  function T(key, fill) {
+    var s = el('span', EDIT ? { 'data-k': key } : {}); s.innerHTML = W[key]; // cleaned on the server: only bold, italic, links and line breaks
+    if (EDIT) return s;
+    var parts = [], w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); while (w.nextNode()) parts.push(w.currentNode);
+    parts.forEach(function (n) {
+      if (!fill || n.data.indexOf('{') < 0) return;
+      n.replaceWith.apply(n, n.data.split(/(\{[^}]+\})/).map(function (x) { var k = x.slice(1, -1); return x[0] === '{' && Object.prototype.hasOwnProperty.call(fill, k) ? fill[k]() : x; }));
+    });
+    return s;
+  }
+  function P(tag, attrs, key, fill) { return W[key] || EDIT ? el(tag, attrs, T(key, fill)) : null; } // a text left empty is not shown at all
+  function B(attrs, key) { return EDIT ? el('span', { class: attrs.class }, T(key)) : el('button', attrs, T(key)); }
+  function ref() { return el('strong', {}, app.ref); }
   function call(method, url, body, raw) {
     return fetch('/apply/api/' + url, { method: method, credentials: 'same-origin', headers: raw ? { 'Content-Type': 'application/octet-stream' } : body ? { 'Content-Type': 'application/json' } : {}, body: raw || (body && JSON.stringify(body)) })
       .catch(function () { throw new Error('There seems to be no internet connection. Your text is still on this page. Please try again.'); })
@@ -50,11 +64,11 @@
     var id = 'f-' + f.key, area = f.type === 'area';
     var i = el(area ? 'textarea' : 'input', { id: id, name: f.key, type: area ? null : f.type, min: f.min, max: f.max, class: area ? 'sm' : null, autocomplete: f.autocomplete, 'aria-describedby': f.help ? id + '-h' : null, value: value || '',
       oninput: function () { set(i.value); touch(); } });
-    return el('div', { class: 'f' }, el('label', { for: id }, f.label), f.help && el('p', { class: 'help', id: id + '-h' }, f.help), i);
+    return el('div', { class: 'f' }, el('label', { for: id }, T('field.' + f.key + '.label')), f.help || (EDIT && f.helps) ? P('p', { class: 'help', id: id + '-h' }, 'field.' + f.key + '.help') : null, i);
   }
   function options(name, legend, list, value, set, help) {
-    return el.apply(null, ['fieldset', { class: 'f' }, el('legend', {}, legend), help && el('p', { class: 'help' }, help)].concat(list.map(function (o) {
-      return el('label', { class: 'opt' }, el('input', { type: 'radio', name: name, checked: value === o[0], onchange: function () { set(o[0]); touch(); } }), el('span', {}, o[1]));
+    return el.apply(null, ['fieldset', { class: 'f' }, el('legend', {}, legend), help ? P('p', { class: 'help' }, help) : null].concat(list.map(function (o) {
+      return el('label', { class: 'opt' }, el('input', { type: 'radio', name: name, checked: value === o[0], onchange: function () { set(o[0]); touch(); } }), T(o[1]));
     })));
   }
   function has(kind) { return app.files.some(function (f) { return f.kind === kind; }); }
@@ -69,7 +83,7 @@
       }).then(function (r) { app.files = r.files; msg.textContent = 'Uploaded. Choose again to replace it.'; }, function (e) { msg.className = 'count err'; msg.textContent = e.message; })
         .then(function () { input.disabled = false; });
     } });
-    return el('div', { class: 'f' }, el('label', { for: id }, label), el('div', { class: 'file' }, input, msg));
+    return el('div', { class: 'f' }, el('label', { for: id }, T(label)), el('div', { class: 'file' }, input, msg));
   }
   // Phone photos are made smaller before upload
   function shrink(file) {
@@ -89,22 +103,22 @@
   function count(t) { return (t.match(/\S+/g) || []).length; }
 
   function details() {
-    return [el('h2', {}, 'About you')].concat(form.fields.map(function (f) { return field(f, app.details[f.key], function (v) { app.details[f.key] = v; }); }));
+    return [P('h2', {}, 'about.title')].concat(form.fields.map(function (f) { return field(f, app.details[f.key], function (v) { app.details[f.key] = v; }); }));
   }
   function portfolio() {
     var how = el('div');
     function draw2() {
       how.textContent = '';
-      if (app.portfolioBy === 'form') how.append(upload('portfolio', 'PDF, up to 15 MB', 'application/pdf,.pdf'),
-        field({ key: 'plink', label: 'Or a link', type: 'url', help: 'Start it with https:// and check that anyone with the link can open it.' }, app.portfolioLink, function (v) { app.portfolioLink = v; }));
-      if (app.portfolioBy === 'email') how.append(el('p', { class: 'note' }, 'Email it to ', mail(), ' and write your reference number, ', el('strong', {}, app.ref), ', in the subject. We will remind you after you submit.'));
+      if (EDIT || app.portfolioBy === 'form') how.append(upload('portfolio', 'portfolio.pdf', 'application/pdf,.pdf'),
+        field({ key: 'plink', type: 'url', help: W['field.plink.help'], helps: true }, app.portfolioLink, function (v) { app.portfolioLink = v; }));
+      if (EDIT || app.portfolioBy === 'email') how.append(P('p', { class: 'note' }, 'portfolio.emailNote', { 'our email': mail, 'reference number': ref }));
     }
     draw2();
-    return [el('h2', {}, 'Your portfolio'),
-      el('p', {}, 'Include hand drawings and photos of your own work if you have them.'),
-      options('by', 'How would you like to send it?', [['form', 'Upload it here, or give a link'], ['email', 'Email it to you']].concat(form.portfolio === 'optional' ? [['none', 'I do not have one']] : []), app.portfolioBy, function (v) { app.portfolioBy = v; draw2(); }),
+    return [P('h2', {}, 'portfolio.title'),
+      P('p', {}, 'portfolio.note'),
+      options('by', T('portfolio.how'), [['form', 'portfolio.form'], ['email', 'portfolio.email']].concat(form.portfolio === 'optional' ? [['none', 'portfolio.none']] : []), app.portfolioBy, function (v) { app.portfolioBy = v; draw2(); }),
       how,
-      field({ key: 'pnote', label: 'Pick one drawing or project in it. What would you change now?', type: 'area' }, app.portfolioNote, function (v) { app.portfolioNote = v; })];
+      field({ key: 'pnote', type: 'area' }, app.portfolioNote, function (v) { app.portfolioNote = v; })];
   }
   function question(q, n, total) {
     return function () {
@@ -114,31 +128,31 @@
         oninput: function () { app.answers[q.id] = box.value; tell(); touch(); },
         onpaste: function (e) { t.pasted += ((e.clipboardData || window.clipboardData).getData('text') || '').length; } });
       tell();
-      return [el('p', { class: 'dim help' }, 'Question ' + n + ' of ' + total + (q.topic === 'everyone' ? '' : ': ' + form.topics[q.topic])), el('p', { class: 'prompt' }, q.text),
-        el('p', { class: 'help' }, 'About 80 to 150 words, in your own words. Simple English is fine.'), box, c];
+      return [el('p', { class: 'dim help' }, 'Question ' + n + ' of ' + total + (q.topic === 'everyone' ? '' : ': '), q.topic === 'everyone' ? null : T('topic.' + q.topic)), el('p', { class: 'prompt' }, q.text),
+        P('p', { class: 'help' }, 'question.help'), box, c];
     };
   }
   function situations() {
-    return [el('h2', {}, 'What would you do at site?'), el('p', {}, 'Choose one for each, or write your own answer.')].concat(form.situations.map(function (s, i) {
+    return [P('h2', {}, 'situations.title'), P('p', {}, 'situations.lead')].concat(form.situations.map(function (s, i) {
       var v = app.situations[i] || '', known = s[1].indexOf(v) >= 0, other = el('input', { type: 'text', 'aria-label': 'Your own answer', value: known ? '' : v, oninput: function () { app.situations[i] = other.value; own.checked = true; touch(); } });
-      var set = options('s' + i, (i + 1) + '. ' + s[0], s[1].map(function (o) { return [o, o]; }), v, function (x) { app.situations[i] = x; });
+      var key = role + '.s' + i, set = options('s' + i, el('span', {}, (i + 1) + '. ', T(key)), s[1].map(function (o, j) { return [o, key + '.' + j]; }), v, function (x) { app.situations[i] = x; });
       var own = el('input', { type: 'radio', name: 's' + i, checked: !!v && !known, onchange: function () { app.situations[i] = other.value; other.focus(); touch(); } });
-      set.append(el('label', { class: 'opt' }, own, el('span', {}, 'Something else:')), other);
+      set.append(el('label', { class: 'opt' }, own, T('situations.other')), other);
       return set;
     }));
   }
   function sketch(q) {
     return function () {
-      return [el('h2', {}, 'Hand sketch'), el('p', { class: 'prompt' }, q.text),
-        el('p', {}, 'Draw it by hand on paper. Write your reference number, ', el('strong', {}, app.ref), ', on the sheet, then take a clear photo. It need not be neat. We want to see how you think.'),
-        upload('sketch', 'Photo of your sketch', 'image/*', shrink)];
+      return [P('h2', {}, 'sketch.title'), el('p', { class: 'prompt' }, q.text),
+        P('p', {}, 'sketch.how', { 'reference number': ref }),
+        upload('sketch', 'sketch.photo', 'image/*', shrink)];
     };
   }
   function finish() {
-    return [el('h2', {}, 'Before you submit'),
-      options('ai', 'Did you use AI, such as ChatGPT, for your answers?', [['none', 'No'], ['language', 'Yes, only for grammar or translation'], ['more', 'Yes, for more than that']], app.aiUse, function (v) { app.aiUse = v; }, 'Using it for grammar or translation is fine. Please be honest: it will not go against you.'),
-      field({ key: 'ainote', label: 'If yes, what did you use it for?', type: 'text' }, app.aiNote, function (v) { app.aiNote = v; }),
-      el('p', {}, 'You cannot change your answers after submitting.'), el('div', { id: 'gaps', role: 'alert' })];
+    return [P('h2', {}, 'finish.title'),
+      options('ai', T('finish.ai'), [['none', 'finish.none'], ['language', 'finish.language'], ['more', 'finish.more']], app.aiUse, function (v) { app.aiUse = v; }, 'finish.aiHelp'),
+      field({ key: 'ainote', type: 'text' }, app.aiNote, function (v) { app.aiNote = v; }),
+      P('p', {}, 'finish.final'), el('div', { id: 'gaps', role: 'alert' })];
   }
 
   function build() {
@@ -166,8 +180,8 @@
     steps.forEach(function (_, i) { bar.append(el('i', { class: i <= step ? 'on' : '' })); });
     show.apply(null, [bar, el('p', { class: 'where' }, el('span', {}, 'Step ' + (step + 1) + ' of ' + steps.length + ' · ' + app.ref), el('span', { class: 'saved', role: 'status' }, 'Saved as you type'))]
       .concat(steps[step](), [el('div', { class: 'go' },
-        step > 0 ? el('button', { type: 'button', class: 'btn alt', onclick: function () { go(step - 1); } }, 'Back') : el('span'),
-        last ? el('button', { type: 'button', class: 'btn', id: 'send', onclick: submit }, 'Submit application') : el('button', { type: 'button', class: 'btn', onclick: function () { go(step + 1); } }, 'Next'))]));
+        step > 0 ? B({ type: 'button', class: 'btn alt', onclick: function () { go(step - 1); } }, 'btn.back') : el('span'),
+        last ? B({ type: 'button', class: 'btn', id: 'send', onclick: submit }, 'finish.submit') : B({ type: 'button', class: 'btn', onclick: function () { go(step + 1); } }, 'btn.next'))]));
     if (steps[step].q) opened = Date.now();
   }
   function submit() {
@@ -179,54 +193,70 @@
       if (r.done) { app.status = 'submitted'; dirty = false; done(); } else { app.alerted = true; alertAbout(r.alert); }
       toTop();
     }).catch(function (e) {
-      b.disabled = false; b.textContent = 'Submit application'; g.textContent = '';
+      b.disabled = false; b.textContent = ''; b.append(T('finish.submit')); g.textContent = '';
       g.append(el('p', { class: 'err' }, e.message));
       if (e.missing) g.append(el.apply(null, ['ul', {}].concat(e.missing.map(function (m) { return el('li', {}, m); }))));
     });
   }
   function alertAbout(list) {
     var names = list.map(function (n) { return 'Question ' + n; }).join(', ');
-    show(el('h1', {}, 'One thing before you submit'),
-      el('p', {}, 'Some of your answers read as if they were written with AI: ', el('strong', {}, names), '. We may be wrong.'),
-      el('p', {}, 'We would much rather hear your own thoughts, even in simple English or with mistakes. Would you like to rewrite them, or submit as they are?'),
+    show(P('h1', {}, 'alert.title'),
+      P('p', {}, 'alert.body', { 'the questions': function () { return el('strong', {}, names); } }),
+      P('p', {}, 'alert.ask'),
       el('div', { class: 'go' },
-        el('button', { type: 'button', class: 'btn alt', onclick: function () { step = steps.length - 1; draw(); submit(); } }, 'Submit as they are'),
-        el('button', { type: 'button', class: 'btn', onclick: function () { var i = steps.findIndex(function (s) { return s.n === list[0]; }); step = steps.length - 1; go(i < 0 ? 0 : i); } }, 'Rewrite my answers')));
+        B({ type: 'button', class: 'btn alt', onclick: function () { step = steps.length - 1; draw(); submit(); } }, 'alert.keep'),
+        B({ type: 'button', class: 'btn', onclick: function () { var i = steps.findIndex(function (s) { return s.n === list[0]; }); step = steps.length - 1; go(i < 0 ? 0 : i); } }, 'alert.rewrite')));
   }
   function done() {
-    show(el('h1', {}, 'Thank you for applying'),
-      el('p', {}, 'We have received your application. Your reference number is ', el('strong', {}, app.ref), '.'),
-      app.portfolioBy === 'email' ? el('p', { class: 'note' }, el('strong', {}, 'Please email your portfolio now'), ' to ', mail(), ', with ' + app.ref + ' in the subject.') : null,
-      el('p', {}, 'We will get back to you within 1 week if you are selected for the next round.'), who());
+    show(P('h1', {}, 'done.title'),
+      P('p', {}, 'done.received', { 'reference number': ref }),
+      EDIT || app.portfolioBy === 'email' ? P('p', { class: 'note' }, 'done.email', { 'our email': mail, 'reference number': ref }) : null,
+      P('p', {}, 'done.next'), EDIT ? null : who());
   }
   function who() {
     return el('p', { class: 'help' }, 'Signed in as ' + S.user.email + '. ', el('button', { type: 'button', class: 'link', onclick: function () { call('POST', 'logout', {}).then(function () { location.reload(); }); } }, 'Sign out'));
   }
   function intro() {
     var ok, err = el('p', { class: 'err', role: 'alert' }), signed = !!S.user;
-    var info = el('ul', {},
-      el('li', {}, 'It takes about 30 to 45 minutes. Your answers save as you type, so you can stop and come back.'),
-      el('li', {}, 'You get five questions chosen for you, ' + (form.everyone ? (form.everyone === 1 ? 'one question' : form.everyone + ' questions') + ' that we ask everyone, ' : '') + 'and one hand sketch to draw on paper.'),
-      el('li', {}, 'Keep your portfolio ready. You can upload it with the form or email it to us.'),
-      el('li', {}, 'Answer in your own words. You may use AI only to correct grammar or to translate, and we ask you to tell us if you did.'));
-    var nodes = [el('h1', {}, form.title), el('p', {}, 'We read every application. This is your chance to show us how you think.'), info,
-      el('h2', {}, 'Your information'),
-      el('p', {}, 'We collect what you enter here, your Google name and email address, and how each answer was entered (time taken and pasted text). Only the directors of Madras Terrace can see it. Claude, an AI service from Anthropic, helps us review the answers and the sketch; we do not send it your contact details or portfolio. A person makes every decision.'),
-      el('p', {}, 'If you are not selected, we delete your application after 12 months. To have it deleted earlier, write to ', el('a', { href: 'mailto:info@madrasterrace.com' }, 'info@madrasterrace.com'), '.')];
+    var info = el('ul', {}, P('li', {}, 'intro.time'),
+      form.everyone ? P('li', {}, 'intro.questionsMore', { 'number of questions': function () { return form.everyone === 1 ? 'one question' : form.everyone + ' questions'; } }) : P('li', {}, 'intro.questions'),
+      P('li', {}, 'intro.portfolio'), P('li', {}, 'intro.ownwords'));
+    var nodes = [P('h1', {}, role + '.title'), P('p', {}, 'intro.lead'), info, P('h2', {}, 'intro.infoTitle'), P('p', {}, 'intro.info'), P('p', {}, 'intro.delete')];
     if (/signin=retry/.test(location.search)) nodes.push(el('p', { class: 'err' }, 'The sign-in did not finish. Please try again. If you opened this page inside Instagram or another app, open it in Chrome or Safari.'));
-    if (!signed) nodes.push(el('p', {}, el('a', { class: 'btn', href: '/apply/login?role=' + role + '&to=' + role }, 'Sign in with Google to apply')), el('p', { class: 'help' }, 'We ask you to sign in so that we know who is applying. We do not get access to your Google account.'));
-    else {
+    if (!signed || EDIT) nodes.push(el('p', {}, el(EDIT ? 'span' : 'a', { class: 'btn', href: EDIT ? null : '/apply/login?role=' + role + '&to=' + role }, T('intro.signin'))), P('p', { class: 'help' }, 'intro.signinWhy'));
+    if (signed) {
       ok = el('input', { type: 'checkbox' });
-      var b = el('button', { type: 'button', class: 'btn', onclick: function () {
+      var b = B({ type: 'button', class: 'btn', onclick: function () {
         err.textContent = ''; b.disabled = true;
         call('POST', 'start', { role: role, consent: ok.checked }).then(function (a) { app = a; build(); draw(); toTop(); }, function (e) { b.disabled = false; err.textContent = e.message; });
-      } }, 'Start');
-      nodes.push(el('label', { class: 'tick' }, ok, el('span', {}, 'I agree to Madras Terrace using this information to consider my application.')), err, el('p', {}, b), who());
+      } }, 'intro.start');
+      nodes.push(el('label', { class: 'tick' }, ok, T('intro.agree')), err, el('p', {}, b), EDIT ? null : who());
     }
     show.apply(null, nodes);
   }
-  call('GET', 'state?role=' + role).then(function (s) {
-    S = s; form = s.form; app = s.app;
+  // The whole form on one page, for the directors to read and edit
+  function everything(s) {
+    S = s; form = s.form; W = form.text; dirty = false;
+    app = { ref: '', details: {}, answers: {}, typing: {}, situations: {}, files: [], questions: s.topics.map(function (t, i) { return { id: 't' + i, topic: t, text: '' }; }).concat({ id: 'sk', topic: 'sketch', text: '(The sketch question from the question bank appears here.)' }) };
+    build();
+    var all = el('div'), screen = function (name, draw) { draw(); var x = el('section', { class: 'mte-screen' }, el('p', { class: 'mte-name' }, name)); x.append.apply(x, [].slice.call(root.childNodes)); all.append(x); };
+    screen('Start page', intro);
+    var qs = steps.filter(function (x) { return x.q; });
+    steps.forEach(function (fn, i) {
+      if (fn.q && fn !== qs[0]) return;
+      screen(fn.q ? 'Questions. These come from the question bank, where you change them. The topic names and the help below can be changed here.' : i === steps.length - 1 ? 'Last step' : 'Step ' + (i + 1), function () {
+        show.apply(null, (fn.q ? qs.map(function (x) { return x()[0]; }).concat(fn().slice(2)) : fn()).concat([el('div', { class: 'go' }, B({ class: 'btn alt' }, 'btn.back'), B({ class: 'btn' }, i === steps.length - 1 ? 'finish.submit' : 'btn.next'))]));
+      });
+    });
+    screen('Shown only when the answers look AI-written', function () { alertAbout([]); });
+    screen('After submitting', done);
+    show(all);
+    [].forEach.call(root.querySelectorAll('input,textarea'), function (i) { i.disabled = true; });
+    document.dispatchEvent(new Event('mte-ready'));
+  }
+  if (EDIT) fetch('/edit/api/form?role=' + role, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(everything);
+  else call('GET', 'state?role=' + role).then(function (s) {
+    S = s; form = s.form; W = form.text; app = s.app;
     if (!s.user || !app) return intro();
     if (app.status !== 'draft') return done();
     build();

@@ -22,6 +22,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server.js ./
 COPY apply ./apply
+COPY edit ./edit
 COPY --from=build /src/public ./public
 COPY --from=build /src/public-staging ./public-staging
 CMD ["node", "server.js"]

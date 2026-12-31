@@ -20,3 +20,11 @@ Service variables: `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `
 Claude scores an application only when a director presses "Run with AI". At Submit it makes one short check for AI-written answers, to alert the candidate once; the directors can switch that off on /apply/review.
 Google sign-in needs the redirect addresses `https://new.madrasterrace.in/apply/callback` and `https://www.madrasterrace.com/apply/callback`.
 This repository is public: questions, scoring guides and applications live only in the database.
+
+## Edit page
+`edit/` is the directors' page at https://new.madrasterrace.in/edit: tap a text, change it, Save. It uses the sign-in and the database of the application form.
+- Saving shows on staging at once. "Publish" there shows it on the live site, once the live service has the same `DATABASE_URL`.
+- Edits live in the database (`site.texts`), beside the original wording. `server.js` puts them into the page before sending it, so search engines read them. Without the database, or without an edit, a page is sent exactly as `build.py` made it.
+- **Before changing a text in `build.py`, `content/` or `apply/wording.js`, look at https://new.madrasterrace.in/edit/changes.json.** It lists every edited text. An edit is tied to the original text: if you change that text in the code, the edit stops showing (it is listed on /edit under "Edits that no longer show"). So copy the edited wording into the code when you change that part.
+- The forms' wording is in `apply/wording.js`; the interview questions are in the question bank.
+- Not editable there: the menu, the footer, photos, and the titles and descriptions shown in Google (except an article's own title and first lines, which follow the article).

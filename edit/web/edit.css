@@ -1,0 +1,33 @@
+/* The directors' edit page. None of this is loaded on the public pages. */
+.mte-bar{position:fixed;top:0;left:0;right:0;z-index:100;background:#fffdf8;border-bottom:1px solid #8d867a;box-shadow:0 1px 8px rgba(0,0,0,.14);font:400 16px/1.35 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#000}
+.mte-in{max-width:1040px;margin:0 auto;padding:8px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:58px}
+.mte-in .grow{flex:1 1 120px;min-width:0}
+.mte-bar a,.mte-link{color:var(--red);text-decoration:underline;background:none;border:0;padding:8px 0;font:inherit;cursor:pointer}
+.mte-btn{font:700 16px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;min-height:42px;padding:9px 16px;border:1px solid var(--red);border-radius:3px;background:transparent;color:var(--red);cursor:pointer}
+.mte-btn.on{background:var(--red);color:#fff}.mte-btn[disabled]{opacity:.5;cursor:default}
+.mte-btn.sym{min-width:44px;padding:9px 12px;border-color:#8d867a;color:#000}.mte-btn.sym[aria-pressed=true]{background:#e2dccf}
+.mte-bar .note{flex-basis:100%;margin:0;font-size:15px;color:#444}.mte-bar .note.err{color:var(--red);font-weight:700}
+.mte-bar :focus-visible,.mte-home :is(button,input,summary):focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[data-edit] .top{position:static!important;transform:none!important}[data-edit] .totop{display:none}
+[data-edit] body{padding-top:var(--mte-bar,64px)}
+[data-k]{cursor:text;outline:1px dashed rgba(155,28,28,.32);outline-offset:4px;border-radius:2px}
+[data-k]:hover{outline:2px solid rgba(155,28,28,.6)}
+[data-k].mte-waiting{outline:2px solid #6f8a2b}
+[data-k].mte-on,[data-k].mte-on:hover{outline:3px solid var(--red);background:#fffdf8;color:#000;min-height:1.4em}
+[data-k]:empty::before{content:"(Removed. Tap to write here again.)";color:var(--mute);font-style:italic;font-weight:300}
+span[data-k]:empty{display:inline-block}
+.btn [data-k]{outline-color:rgba(255,255,255,.75)}.btn.alt [data-k]{outline-color:rgba(155,28,28,.4)}
+.mte-screen{border-top:1px solid var(--line);padding:18px 0 34px}.mte-screen:first-child{border-top:0}
+.ap .mte-name{font-size:15px;color:var(--mute);margin:0 0 20px}
+.mte-screen .steps,.mte-screen .where{display:none}
+.mte-home main{padding-top:30px;padding-bottom:70px}
+.mte-home h1{font-size:clamp(25px,3.6vw,34px);line-height:1.2;margin:0 0 14px}.mte-home h2{font-size:22px;margin:40px 0 10px}
+.mte-list{list-style:none;margin:0;padding:0;columns:2 300px;column-gap:40px}.mte-list li{break-inside:avoid;border-bottom:1px solid var(--line)}
+.mte-list a{display:block;padding:11px 0;color:var(--red)}
+.mte-ch{display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 8px;border-top:1px solid var(--line);padding:16px 0}
+.mte-ch input,.mte-all input{width:21px;height:21px;margin:3px 0 0;accent-color:var(--red)}
+.mte-ch p{margin:0 0 6px;overflow-wrap:anywhere}.mte-ch .was{color:var(--mute);font-size:16px}.mte-ch .was span{text-decoration:line-through;text-decoration-color:rgba(0,0,0,.35)}
+.mte-all{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
+.mte-acts{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:16px 0}
+.mte-note{border-left:4px solid var(--red);padding:3px 0 3px 16px}
+@media (max-width:760px){.mte-in{padding:6px 14px;gap:6px 8px;min-height:0}.mte-btn{padding:8px 12px}}

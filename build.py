@@ -7,7 +7,7 @@ import html, os, re, shutil, datetime, json, urllib.parse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("OUT_DIR") or os.path.join(ROOT, "public")
 SITE = "https://www.madrasterrace.com"
-YEAR = datetime.date.today().year
+YEAR = max(2027, datetime.date.today().year)  # footer; 2027 set a day early (Sudhee, 2026-12-31)
 STAGING = os.environ.get("STAGING") == "1"  # noindex copy for review
 WIX = "https://static.wixstatic.com/media/"
 # Photos: copied once from Wix into Cloudinary (scripts/cloudinary_sync.py), then served from there.

@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS careers.applications (
   alerted_at timestamptz, first_answers jsonb, first_review jsonb, review jsonb, decision text, decided_by text, decided_at timestamptz,
   consent_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now(), submitted_at timestamptz,
   UNIQUE (env, role, google_sub));
+-- Out of the main list without a decision; can be brought back
+ALTER TABLE careers.applications ADD COLUMN IF NOT EXISTS set_aside boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS careers.files (
   application_id int NOT NULL REFERENCES careers.applications(id) ON DELETE CASCADE, kind text NOT NULL, mime text NOT NULL,
   data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (application_id, kind));

@@ -44,19 +44,20 @@ module.exports = function apply({ liveHosts }) {
     try { store = await db.open(E.DATABASE_URL); await refreshOpen(); console.log('apply: ready, open for', [...open].join(', ') || 'no role yet'); tidy(); }
     catch (e) { store = null; dbError = e.code || 'error'; console.error('apply: database not ready,', e.message); setTimeout(start, 60000).unref(); }
   }
-  // Every 6 hours: delete old applications, score any that were missed, prepare AI reference answers
+  // Every 6 hours: delete old applications
   async function tidy() {
     try {
       const d = await q("DELETE FROM careers.applications WHERE created_at < now() - interval '12 months' AND decision IS DISTINCT FROM 'shortlist'");
       if (d.rowCount) console.log('apply: deleted', d.rowCount, 'applications older than 12 months');
-      if (ai.ready()) {
-        for (const x of (await q("SELECT id FROM careers.applications WHERE status='submitted' AND review IS NULL AND checks < 6 ORDER BY id LIMIT 20")).rows) await score(x.id).catch(e => console.error('apply: score', e.message));
-        for (const x of (await q("SELECT id FROM careers.questions WHERE status='approved' AND ai_answers IS NULL AND topic<>'sketch' LIMIT 60")).rows) await prepare(x.id);
-      }
     } catch (e) { console.error('apply: tidy', e.message); }
   }
-  async function prepare(id) {
-    if (!ai.ready()) return;
+  // What an AI would answer, to compare with. Made once for each question, the first time it is needed.
+  const preparing = new Map();
+  function prepare(id) {
+    if (!preparing.has(id)) preparing.set(id, prepareNow(id).finally(() => preparing.delete(id)));
+    return preparing.get(id);
+  }
+  async function prepareNow(id) {
     try {
       const x = (await q('SELECT text FROM careers.questions WHERE id=$1', [id])).rows[0];
       if (x) await q('UPDATE careers.questions SET ai_answers=$2 WHERE id=$1 AND text=$3', [id, JSON.stringify(await ai.reference(plain(x.text))), x.text]);
@@ -214,13 +215,17 @@ module.exports = function apply({ liveHosts }) {
     return out;
   }
 
-  // Runs the check and returns the review. Facts we can count ourselves are added to what Claude suggests.
-  async function review(a) {
-    await q('UPDATE careers.applications SET checks=checks+1 WHERE id=$1', [a.id]);
+  // The application's questions with their private guides and the AI answers to compare with
+  const withBank = async a => {
+    await Promise.all((await q("SELECT id FROM careers.questions WHERE id=ANY($1) AND ai_answers IS NULL AND topic<>'sketch'", [a.questions.map(x => x.id)])).rows.map(x => prepare(x.id)));
     const bank = (await q('SELECT id, guide, ai_answers FROM careers.questions WHERE id=ANY($1)', [a.questions.map(x => x.id)])).rows;
-    const questions = a.questions.map(x => ({ guide: '', ...bank.find(y => y.id === x.id), ...x }));
+    return { questions: a.questions.map(x => ({ guide: '', ...bank.find(y => y.id === x.id), ...x })), answers: a.answers, typing: a.typing, aiUse: a.ai_use, aiNote: a.ai_note };
+  };
+  // Full scoring, only when a director asks. Facts we can count ourselves are added to what Claude suggests.
+  async function review(a) {
+    const work = await withBank(a);
     const sk = (await q("SELECT mime, data FROM careers.files WHERE application_id=$1 AND kind='sketch'", [a.id])).rows[0];
-    const out = await ai.assess({ questions, answers: a.answers, typing: a.typing, aiUse: a.ai_use, aiNote: a.ai_note, sketch: sk });
+    const out = await ai.assess({ ...work, sketch: sk });
     out.similar = [];
     const others = (await q("SELECT ref, answers FROM careers.applications WHERE id<>$1 AND env=$2 AND status='submitted' AND answers ?| $3", [a.id, a.env, a.questions.map(x => String(x.id))])).rows;
     a.questions.forEach((x, i) => { for (const o of others) if (o.answers[x.id] && ai.overlap(a.answers[x.id] || '', o.answers[x.id]) > 0.25) out.similar.push({ question: i + 1, ref: o.ref }); });
@@ -232,7 +237,17 @@ module.exports = function apply({ liveHosts }) {
     const out = await review(a);
     await q('UPDATE careers.applications SET review=$2 WHERE id=$1', [id, JSON.stringify(out)]);
   }
+  // "Run with AI": works through the chosen applications here, so the director's phone can be locked meanwhile
+  const runs = new Map(), queue = [];                            // runs: application id -> 'running' | 'failed'
+  let working = 0;
+  function work() {
+    while (working < 3 && queue.length) {
+      const id = queue.shift(); working++;
+      score(id).then(() => runs.delete(id), e => { console.error('apply: score', e.message); runs.set(id, 'failed'); }).finally(() => { working--; work(); });
+    }
+  }
 
+  const alertOn = async () => { const x = (await q("SELECT value FROM careers.settings WHERE key='alert'")).rows[0]; return !x || x.value !== 'off'; };
   r.post('/api/submit', json, candidate, wrap(async (req, res) => {
     const role = roleOf(req.body.role), a = await draft(req, role);
     const gaps = missing(a, (await files(a.id)).map(f => f.kind));
@@ -241,17 +256,16 @@ module.exports = function apply({ liveHosts }) {
     if (!lock.rowCount) throw bad('Your answers are being checked. Please wait a moment.', 409);
     try {
       let out = null;
-      // After the alert, a second submit is accepted as it is. It is scored in the background, so nobody waits twice.
-      if (!a.alerted_at && ai.ready()) {
-        try { out = await review(a); } catch (e) { console.error('apply: check failed, accepting the application', e.message); }
+      // The alert: one short check. After it, a second submit is accepted as it is.
+      if (!a.alerted_at && ai.ready() && await alertOn()) {
+        try { out = await ai.estimate(await withBank(a)); } catch (e) { console.error('apply: check failed, accepting the application', e.message); }
         const flagged = out && out.ai.band === 'high' ? out.ai.questions.filter(n => a.questions[n - 1].topic !== 'sketch') : [];
         if (flagged.length) {
           await q('UPDATE careers.applications SET alerted_at=now(), first_answers=answers, first_review=$2 WHERE id=$1', [a.id, JSON.stringify(out)]);
           return res.json({ alert: flagged });
         }
       }
-      await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), review=$2 WHERE id=$1", [a.id, out && JSON.stringify(out)]);
-      if (!out && ai.ready()) setImmediate(() => score(a.id).catch(e => console.error('apply: score', e.message)));
+      await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), first_review=COALESCE($2, first_review) WHERE id=$1", [a.id, out && JSON.stringify(out)]);
       res.json({ done: true, ref: a.ref });
     } finally { await q('UPDATE careers.applications SET checking_at=NULL WHERE id=$1', [a.id]); }
   }));
@@ -269,17 +283,17 @@ module.exports = function apply({ liveHosts }) {
   const intId = v => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 2147483647) throw bad('Not found.', 404); return n; };
 
   rv.get('/list', wrap(async (req, res) => {
-    const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
+    const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, first_review, set_aside, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
       ORDER BY status='submitted' DESC, (review->>'percent')::int DESC NULLS LAST, submitted_at DESC`, [envOf(req)])).rows;
-    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
+    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
       list: rows.map(a => ({ id: a.id, ref: a.ref, role: a.role, name: a.details.name || a.email, college: a.details.college, start: a.details.start, days: a.details.days, status: a.status, decision: a.decision,
-        percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : null, alerted: !!a.alerted_at, waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
+        percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : a.first_review && !a.alerted_at ? a.first_review.ai.band : null, alerted: !!a.alerted_at, aside: a.set_aside, run: runs.get(a.id), waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
   }));
   rv.get('/one/:id', wrap(async (req, res) => {
     const a = (await q('SELECT * FROM careers.applications WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req)])).rows[0];
     if (!a) throw bad('Not found.', 404);
     const { google_sub, checking_at, ...rest } = a;
-    res.json({ ...rest, files: await files(a.id), fields: ROLES[a.role].fields.map(f => [f.key, f.label]), situationList: (ROLES[a.role].situations || []).map(s => s[0]) });
+    res.json({ ...rest, run: runs.get(a.id), files: await files(a.id), fields: ROLES[a.role].fields.map(f => [f.key, f.label]), situationList: (ROLES[a.role].situations || []).map(s => s[0]) });
   }));
   rv.get('/file/:id/:kind', wrap(async (req, res) => {
     const f = (await q('SELECT f.mime, f.data, a.ref FROM careers.files f JOIN careers.applications a ON a.id=f.application_id WHERE a.id=$1 AND a.env=$2 AND f.kind=$3', [intId(req.params.id), envOf(req), req.params.kind])).rows[0];
@@ -295,11 +309,19 @@ module.exports = function apply({ liveHosts }) {
     await q('UPDATE careers.applications SET portfolio_received=$3 WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req), req.body.received === true]);
     res.json({ ok: true });
   }));
-  rv.post('/score/:id', wrap(async (req, res) => {
-    if (!ai.ready()) throw bad('Scoring is not set up yet.', 503);
-    const a = (await q("SELECT id FROM careers.applications WHERE id=$1 AND env=$2 AND status='submitted'", [intId(req.params.id), envOf(req)])).rows[0];
-    if (!a) throw bad('Not found.', 404);
-    try { await score(a.id); } catch (e) { console.error('apply: score', e.message); throw bad('Scoring did not work this time. Please try again in a few minutes.', 502); }
+  rv.post('/alert', wrap(async (req, res) => {
+    await q("INSERT INTO careers.settings VALUES ('alert',$1) ON CONFLICT (key) DO UPDATE SET value=$1", [req.body.on === true ? 'on' : 'off']);
+    res.json({ ok: true });
+  }));
+  const ids = b => { const l = Array.isArray(b.ids) ? b.ids.slice(0, 100).map(intId) : []; if (!l.length) throw bad('Choose at least one application.'); return l; };
+  rv.post('/run', wrap(async (req, res) => {
+    if (!ai.ready()) throw bad('The Claude key is not set up yet, so AI cannot run.', 503);
+    const rows = (await q("SELECT id FROM careers.applications WHERE id=ANY($1) AND env=$2 AND status='submitted'", [ids(req.body), envOf(req)])).rows.filter(a => runs.get(a.id) !== 'running');
+    for (const a of rows) { runs.set(a.id, 'running'); queue.push(a.id); }
+    work(); res.json({ started: rows.length });
+  }));
+  rv.post('/aside', wrap(async (req, res) => {
+    await q('UPDATE careers.applications SET set_aside=$3 WHERE id=ANY($1) AND env=$2', [ids(req.body), envOf(req), req.body.aside === true]);
     res.json({ ok: true });
   }));
   rv.delete('/one/:id', wrap(async (req, res) => { await q('DELETE FROM careers.applications WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req)]); res.json({ ok: true }); }));
@@ -327,13 +349,12 @@ module.exports = function apply({ liveHosts }) {
   rv.put('/questions/:id', wrap(async (req, res) => {
     const id = intId(req.params.id), x = cleanQ(req.body);
     await q('UPDATE careers.questions SET ai_answers=CASE WHEN text=$4 THEN ai_answers END, roles=$2, topic=$3, text=$4, guide=$5, role_topics=$6, updated_by=$7, updated_at=now() WHERE id=$1', [id, ...x, req.user.email]);
-    await refreshOpen(); res.json({ ok: true, open: [...open] }); prepare(id);
+    await refreshOpen(); res.json({ ok: true, open: [...open] });
   }));
   rv.post('/questions/:id/status', wrap(async (req, res) => {
     const s = req.body.status, id = intId(req.params.id); if (!['draft', 'approved', 'retired'].includes(s)) throw bad('Unknown status.');
     await q('UPDATE careers.questions SET status=$2, updated_by=$3, updated_at=now() WHERE id=$1', [id, s, req.user.email]);
     await refreshOpen(); res.json({ ok: true, open: [...open] });
-    if (s === 'approved') prepare(id);
   }));
 
   r.use((req, res) => res.status(404).json({ error: 'Not found.' }));

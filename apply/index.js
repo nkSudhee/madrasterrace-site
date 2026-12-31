@@ -36,7 +36,7 @@ module.exports = function apply({ liveHosts }) {
 
   // ---------------------------------------------------------------- start-up and housekeeping
   async function refreshOpen() {
-    const rows = (await q("SELECT DISTINCT unnest(roles) AS role, topic FROM careers.questions WHERE status='approved'")).rows;
+    const rows = (await q("SELECT DISTINCT r AS role, COALESCE(role_topics->>r, topic) AS topic FROM careers.questions, unnest(roles) AS r WHERE status='approved'")).rows;
     open = new Set(Object.keys(ROLES).filter(k => GOOGLE && ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
   }
   async function start() {
@@ -138,8 +138,8 @@ module.exports = function apply({ liveHosts }) {
     const out = [];
     for (const t of [...ROLES[role].topics, 'sketch']) {
       // Random, leaning towards the questions used least
-      const x = (await q("SELECT id, topic, text FROM careers.questions WHERE status='approved' AND $1=ANY(roles) AND topic=$2 ORDER BY uses + random()*2 LIMIT 1", [role, t])).rows[0];
-      if (x) out.push({ id: x.id, topic: x.topic, text: vary(x.text) });
+      const x = (await q("SELECT id, text FROM careers.questions WHERE status='approved' AND $1=ANY(roles) AND COALESCE(role_topics->>$1, topic)=$2 ORDER BY uses + random()*2 LIMIT 1", [role, t])).rows[0];
+      if (x) out.push({ id: x.id, topic: t, text: vary(x.text) });
       else if (t !== 'sketch') throw bad('Applications are closed at the moment.', 503);
     }
     return out;
@@ -302,20 +302,26 @@ module.exports = function apply({ liveHosts }) {
   const cleanQ = b => {
     const roles = (Array.isArray(b.roles) ? b.roles : []).filter(x => ROLES[x]), topic = String(b.topic), textQ = clip(b.text, 1500);
     if (!roles.length || !Object.hasOwn(TOPICS, topic) || textQ.length < 10) throw bad('Each question needs a role, a topic and its text.');
-    if (topic !== 'sketch' && roles.some(x => !ROLES[x].topics.includes(topic))) throw bad(`"${TOPICS[topic]}" is not a topic for that role.`);
-    return [roles, topic, textQ, clip(b.guide, 3000)];
+    // Roles have different topics, so a shared question may count under another topic for some of them
+    const roleTopics = {};
+    if (topic !== 'sketch') for (const x of roles.filter(x => !ROLES[x].topics.includes(topic))) {
+      const t = (b.roleTopics || {})[x], name = ROLES[x].title.replace('Application for ', '');
+      if (!ROLES[x].topics.includes(t)) throw bad(`${name} has no "${TOPICS[topic]}" topic. Please choose which ${name} topic this question belongs under.`);
+      roleTopics[x] = t;
+    }
+    return [roles, topic, textQ, clip(b.guide, 3000), JSON.stringify(roleTopics)];
   };
-  rv.get('/questions', wrap(async (req, res) => res.json({ questions: (await q('SELECT id, roles, topic, text, guide, status, uses FROM careers.questions ORDER BY topic, id')).rows })));
+  rv.get('/questions', wrap(async (req, res) => res.json({ questions: (await q('SELECT id, roles, topic, role_topics AS "roleTopics", text, guide, status, uses FROM careers.questions ORDER BY topic, id')).rows })));
   // New questions always arrive as drafts. Only a director's Approve puts them in front of candidates.
   rv.post('/questions', wrap(async (req, res) => {
     const list = (Array.isArray(req.body.questions) ? req.body.questions : [req.body]).slice(0, 200).map(cleanQ);
     let added = 0;
-    for (const x of list) added += (await q('INSERT INTO careers.questions (roles,topic,text,guide,updated_by) SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS (SELECT 1 FROM careers.questions WHERE text=$3)', [...x, req.user.email])).rowCount;
+    for (const x of list) added += (await q('INSERT INTO careers.questions (roles,topic,text,guide,role_topics,updated_by) SELECT $1::text[],$2,$3,$4,$5::jsonb,$6 WHERE NOT EXISTS (SELECT 1 FROM careers.questions WHERE text=$3)', [...x, req.user.email])).rowCount;
     res.json({ added, skipped: list.length - added });
   }));
   rv.put('/questions/:id', wrap(async (req, res) => {
     const id = intId(req.params.id), x = cleanQ(req.body);
-    await q('UPDATE careers.questions SET ai_answers=CASE WHEN text=$4 THEN ai_answers END, roles=$2, topic=$3, text=$4, guide=$5, updated_by=$6, updated_at=now() WHERE id=$1', [id, ...x, req.user.email]);
+    await q('UPDATE careers.questions SET ai_answers=CASE WHEN text=$4 THEN ai_answers END, roles=$2, topic=$3, text=$4, guide=$5, role_topics=$6, updated_by=$7, updated_at=now() WHERE id=$1', [id, ...x, req.user.email]);
     await refreshOpen(); res.json({ ok: true, open: [...open] }); prepare(id);
   }));
   rv.post('/questions/:id/status', wrap(async (req, res) => {

@@ -82,12 +82,25 @@
 
   // ------------------------------------------------ question bank
   function bank() { call('GET', 'questions').then(function (d) { drawBank(d.questions); }).catch(fail); }
+  function topicFor(q, r) { return (q.roleTopics || {})[r] || q.topic; }
   function editor(q, done) {
     var roles = Object.keys(L.roles), t = el('textarea', { value: q.text || '', 'aria-label': 'Question' }), g = el('textarea', { value: q.guide || '', 'aria-label': 'Scoring guide' }),
-      topic = pick(Object.keys(L.topics).map(function (k) { return [k, L.topics[k]]; }), q.topic || L.roles[qrole].topics[0], function () {}, 'Topic'), boxes = roles.map(function (r) { return el('input', { type: 'checkbox', value: r, checked: (q.roles || [qrole]).indexOf(r) >= 0 }); });
+      topic = pick(Object.keys(L.topics).map(function (k) { return [k, L.topics[k]]; }), q.topic || L.roles[qrole].topics[0], ask, 'Topic'), where = {}, more = el('div'), boxes = roles.map(function (r) { return el('input', { type: 'checkbox', value: r, onchange: ask, checked: (q.roles || [qrole]).indexOf(r) >= 0 }); });
+    // A ticked role without this topic: ask which of its own topics the question belongs under
+    function ask() {
+      more.textContent = '';
+      boxes.forEach(function (b) {
+        var r = b.value, T = L.roles[r].topics;
+        if (!b.checked || topic.value === 'sketch' || T.indexOf(topic.value) >= 0) return;
+        if (!where[r]) where[r] = (q.roleTopics || {})[r] || '';
+        more.append(el('p', {}, roleName(r) + ' has no "' + L.topics[topic.value] + '" topic. Where does this question belong for ' + roleName(r) + '?'),
+          el('p', {}, pick([['', 'Choose a topic']].concat(T.map(function (t) { return [t, L.topics[t]]; })), where[r], function (v) { where[r] = v; }, 'Topic for ' + roleName(r))));
+      });
+    }
+    ask();
     return el('div', { class: 'qa' }, el('p', { class: 'dim' }, 'Question. To give each candidate a different size, write the choices like this: {{8|9|10}} ft.'), t, el('p', { class: 'dim' }, 'Scoring guide: what makes an answer strong, average or weak. Candidates never see it.'), g, el('p', {}, topic),
-      el('p', { class: 'checks' }, boxes.map(function (b, i) { return el('label', {}, b, roleName(roles[i])); })),
-      el('div', { class: 'acts' }, btn('Save', function () { call(q.id ? 'PUT' : 'POST', 'questions' + (q.id ? '/' + q.id : ''), { text: t.value, guide: g.value, topic: topic.value, roles: boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }) }).then(bank).catch(fail); }), btn('Cancel', done, true)));
+      el('p', { class: 'checks' }, boxes.map(function (b, i) { return el('label', {}, b, roleName(roles[i])); })), more,
+      el('div', { class: 'acts' }, btn('Save', function () { call(q.id ? 'PUT' : 'POST', 'questions' + (q.id ? '/' + q.id : ''), { text: t.value, guide: g.value, topic: topic.value, roleTopics: where, roles: boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }) }).then(bank).catch(fail); }), btn('Cancel', done, true)));
   }
   function drawBank(all) {
     var topics = L.roles[qrole].topics.concat('sketch'), rows = all.filter(function (q) { return q.status === qfilter && q.roles.indexOf(qrole) >= 0; }), add = el('div');
@@ -95,14 +108,14 @@
     var file = el('input', { type: 'file', accept: '.json,application/json', hidden: '', onchange: function () {
       if (file.files[0]) file.files[0].text().then(function (t) { return call('POST', 'questions', { questions: JSON.parse(t) }); }).then(function (r) { alert(r.added + ' questions added as drafts' + (r.skipped ? ', ' + r.skipped + ' were already there' : '') + '.'); qfilter = 'draft'; bank(); }).catch(function (e) { fail(e instanceof SyntaxError ? new Error('That is not a question file.') : e); });
     } });
-    var n = function (t) { return all.filter(function (q) { return q.status === 'approved' && q.topic === t && q.roles.indexOf(qrole) >= 0; }).length; };
+    var n = function (t) { return all.filter(function (q) { return q.status === 'approved' && topicFor(q, qrole) === t && q.roles.indexOf(qrole) >= 0; }).length; };
     show(bar('q'), el('h1', {}, 'Question bank'), el('p', {}, 'Each candidate gets one approved question from each topic. Nothing reaches a candidate until you approve it.'),
       el('div', { class: 'bar' }, pick(Object.keys(L.roles).map(function (r) { return [r, roleName(r)]; }), qrole, function (v) { qrole = v; bank(); }, 'Role'), pick([['draft', 'Waiting for approval'], ['approved', 'Approved'], ['retired', 'Retired']], qfilter, function (v) { qfilter = v; drawBank(all); }, 'Status'),
         el('button', { type: 'button', class: 'link', onclick: function () { add.textContent = ''; add.append(editor({}, function () { add.textContent = ''; })); } }, 'Add a question'), el('button', { type: 'button', class: 'link', onclick: function () { file.click(); } }, 'Import a file'), file),
       el('p', { class: 'dim' }, 'Approved for ' + roleName(qrole) + ': ' + topics.map(function (t) { return L.topics[t] + ' ' + n(t); }).join(', ') + '.'), add,
       rows.length ? null : el('p', {}, 'Nothing here.'),
       topics.map(function (t) {
-        var mine = rows.filter(function (q) { return q.topic === t; }); if (!mine.length) return null;
+        var mine = rows.filter(function (q) { return topicFor(q, qrole) === t; }); if (!mine.length) return null;
         return el('section', {}, el('h2', {}, L.topics[t]), mine.map(function (q) {
           var box = el('div', { class: 'qa' });
           function view() {

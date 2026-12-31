@@ -494,7 +494,11 @@ FORMS = {
 
 def page_forms():
     for slug, (t, d, fid) in FORMS.items():
-        body = (f'<section class="wrap"><h1 class="sr">{esc(t.split(" | ")[0])}</h1><iframe class="gform" title="{esc(t)}" '
+        # Google asks for a sign-in inside the frame when the browser blocks its cookies; the direct link avoids that.
+        body = (f'<section class="wrap"><h1 class="sr">{esc(t.split(" | ")[0])}</h1>'
+                f'<p class="gform-link">Form not showing, or asking you to sign in? '
+                f'<a href="https://docs.google.com/forms/d/e/{fid}/viewform" target="_blank" rel="noopener">Open the form</a></p>'
+                f'<iframe class="gform" title="{esc(t)}" '
                 f'src="https://docs.google.com/forms/d/e/{fid}/viewform?embedded=true" loading="lazy">Loading…</iframe></section>')
         write("/" + slug, layout("/" + slug, t, d, body, active="/internship" if slug == "internship" else "/contact-us"))
 
@@ -719,6 +723,7 @@ main a{overflow-wrap:anywhere}
 .contact{padding-top:30px;padding-bottom:50px}
 .contact p{margin:0 0 20px}
 .gform{width:100%;height:1500px;border:0}
+.gform-link{text-align:center;margin:16px 0}
 .feed{padding-top:24px;padding-bottom:50px}
 .feed .sub{margin:0;color:var(--mute)}
 .feed h1{margin:10px 0 0;font-size:32px}

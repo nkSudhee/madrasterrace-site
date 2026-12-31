@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS careers.questions (
   uses int NOT NULL DEFAULT 0, ai_answers jsonb, updated_by text, updated_at timestamptz NOT NULL DEFAULT now());
 -- A question shared with a role that does not have its topic: which of that role's topics it counts under, {"site-engineer":"sitework"}
 ALTER TABLE careers.questions ADD COLUMN IF NOT EXISTS role_topics jsonb NOT NULL DEFAULT '{}';
+-- On the live site: which question on staging this one was copied from (edit/copy.js)
+ALTER TABLE careers.questions ADD COLUMN IF NOT EXISTS origin text;
+CREATE UNIQUE INDEX IF NOT EXISTS questions_origin ON careers.questions (origin);
 CREATE TABLE IF NOT EXISTS careers.applications (
   id serial PRIMARY KEY, ref text UNIQUE NOT NULL, env text NOT NULL, role text NOT NULL, google_sub text NOT NULL,
   email text NOT NULL, google_name text, details jsonb NOT NULL DEFAULT '{}', questions jsonb NOT NULL,

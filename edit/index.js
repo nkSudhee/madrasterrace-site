@@ -1,5 +1,5 @@
 // The directors' edit page, /edit on staging: change the wording of a page or of the application forms by tapping it.
-// Saving shows the change on staging. "Publish" shows it on the live site, which reads the same database.
+// Saving shows the change on staging. /edit on the live site copies the wording and the question bank from staging (copy.js).
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -9,8 +9,8 @@ const wording = require('../apply/wording');
 const { ROLES } = require('../apply/roles');
 const { clean, textOf, attr } = require('./html');
 const { site } = require('./pages');
+const copier = require('./copy');
 
-const LIVE_URL = process.env.LIVE_SITE_URL || 'https://www.madrasterrace.com', STAGING_URL = 'https://new.madrasterrace.in';
 const NAMES = { '/': 'Home', '/our-story': 'Our Story', '/philosophy': 'Philosophy', '/explore': 'Explore', '/offerings': 'Offerings', '/renovation': 'Renovation', '/contact-us': 'Contact Us', '/privacy': 'Privacy' };
 const bad = (msg, code = 400) => Object.assign(new Error(msg), { code, expose: true });
 const ASSETS = Object.fromEntries(['edit.css', 'edit.js'].map(f => { const b = fs.readFileSync(path.join(__dirname, 'web', f)); return [f, { b, v: crypto.createHash('sha1').update(b).digest('hex').slice(0, 8) }]; }));
@@ -27,23 +27,23 @@ module.exports = function edit({ live, stage, apply }) {
   const all = page => page === 'form' ? wording.list() : P.blocks(known(page));
   const lost = x => { try { return !all(x.page).some(b => b.key === x.key); } catch (e) { return true; } };
   const waiting = () => texts.rows().filter(x => x.draft !== x.live && !lost(x));
+  const nameOf = p => p === 'form' ? 'Application forms' : NAMES[p] || (P.exists(p) ? 'Article: ' + P.name(p) : p);
+  const allPages = () => { const l = lists(); return [...l.pages, ...l.posts]; };
+  const copy = copier({ bank: apply.bank, nameOf, pages: { live: pages.live, staging: { blocks: P.blocks, all: allPages } } });
   const base = b => b.plain ? clean(b.orig, { plain: true }) : b.orig;
 
   r.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
-    if (req.path === '/ready') return next();
-    if (envOf(req) === 'live') return res.redirect(302, STAGING_URL + '/edit');
+    // Live has only the page that copies from staging. Editing itself happens on staging.
+    if (envOf(req) === 'live' && !/^\/($|web\/|copy\/|api\/copy$)/.test(req.path)) return res.redirect(302, copy.STAGING_URL + '/edit');
     if (!apply.auth.ready() || !texts.ready()) return res.status(503).type('text').send('The edit page is not ready yet. Please try again in a minute.');
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin(req)) return res.status(403).json({ error: 'Please reload the page and try again.' });
     next();
   });
-  // Asked by staging before and after publishing: does the live site read the same database, and which published texts
-  // have no place on its pages (because the live site's own code is older)?
-  r.get('/ready', wrap(async (req, res) => {
-    if (!texts.ready()) return res.status(503).json({});
-    await texts.load();
-    const S = pages[envOf(req)], has = x => x.page === 'form' ? wording.list().some(b => b.key === x.key) : S.exists(x.page) && S.blocks(x.page).some(b => b.key === x.key);
-    res.json({ env: envOf(req), id: texts.id(), missing: texts.rows().filter(x => x.live != null && !has(x)).map(x => [x.page, x.key]) });
+  // One site asking the other, signed. Staging gives its questions and wording, live only the wording it shows.
+  r.get('/copy/:side', wrap(async (req, res) => {
+    if (req.params.side !== envOf(req) || !copy.signed(req.params.side, req.headers.authorization)) return res.status(404).json({ error: 'Not found.' });
+    res.json(await copy.give(req.params.side));
   }));
   r.get('/web/:f', (req, res) => {
     if (!Object.hasOwn(ASSETS, req.params.f)) return res.status(404).end();
@@ -62,7 +62,7 @@ module.exports = function edit({ live, stage, apply }) {
     if (!req.user) return res.redirect('/apply/login?to=edit');
     res.status(403).type('html').send(shell('Edit the website', '<main class="wrap"><h1>Edit the website</h1><p>This page is only for the directors. You are signed in with a different account.</p><p><a href="/apply/login?to=edit">Use another account</a></p></main>'));
   });
-  r.get('/', (req, res) => res.type('html').send(shell('Edit the website', '<main class="wrap" id="mte-home"><p>Loading…</p></main>')));
+  r.get('/', (req, res) => res.type('html').send(shell(envOf(req) === 'live' ? 'Copy from staging' : 'Edit the website', `<main class="wrap" id="mte-home" data-site="${envOf(req)}"><p>Loading…</p></main>`)));
   r.get('/page', wrap(async (req, res) => {
     const p = known(String(req.query.p || '/'));
     res.type('html').send(P.render('staging', p, true).replace('</head>', () => HEAD + '</head>').replace('<html lang="en">', () => `<html lang="en" data-edit="${p}" data-name="${attr(NAMES[p] || P.name(p))}">`));
@@ -97,26 +97,21 @@ module.exports = function edit({ live, stage, apply }) {
     res.json({ html: value == null ? base(b) : value, was: value, waiting: !!row && row.draft !== row.live, count: waiting().length });
   }));
 
-  // What the live site says about itself, or null while it cannot show edits
-  async function ask() {
-    try { const x = await fetch(LIVE_URL + '/edit/ready', { redirect: 'manual', signal: AbortSignal.timeout(8000) }); const j = x.ok ? await x.json() : null; return j && j.id === texts.id() ? j : null; } catch (e) { return null; }
-  }
-  const nameOf = p => p === 'form' ? 'Application forms' : NAMES[p] || (P.exists(p) ? 'Article: ' + P.name(p) : p);
+  api.get('/copy', wrap(async (req, res) => { if (envOf(req) !== 'live') throw bad('Not found.', 404); res.json({ user: req.user.email, staging: copy.STAGING_URL, closed: Object.keys(ROLES).filter(k => !apply.openOn(req).includes(k)).length, ...await copy.plan() }); }));
+  api.post('/copy', wrap(async (req, res) => {
+    if (envOf(req) !== 'live') throw bad('Not found.', 404);
+    const list = (Array.isArray(req.body.list) ? req.body.list : []).slice(0, 2000).map(x => ({ id: String(x.id), hash: String(x.hash) }));
+    if (!list.length) throw bad('Choose at least one change.');
+    res.json(await copy.take(list, req.user.email));
+  }));
   const view = x => ({ page: x.page, key: x.key, name: nameOf(x.page), open: x.page === 'form' ? '/edit/form/' + wording.roleOf(x.key) : '/edit/page?p=' + encodeURIComponent(x.page), before: x.live != null ? x.live : x.orig, after: x.draft != null ? x.draft : x.orig, draft: x.draft, by: x.draft_by, at: x.draft_at });
   api.get('/home', wrap(async (req, res) => {
     const l = lists();
-    res.json({ user: req.user.email, live: !!await ask(), waiting: waiting().map(view), lost: texts.rows().filter(x => x.draft != null && lost(x)).map(view),
+    res.json({ user: req.user.email, live: await copy.look(), liveUrl: copy.LIVE_URL, waiting: waiting().map(view), lost: texts.rows().filter(x => x.draft != null && lost(x)).map(view),
       forms: Object.entries(ROLES).map(([k, v]) => ['/edit/form/' + k, v.title]),
       pages: l.pages.filter(p => P.blocks(p).length).map(p => [p, NAMES[p]]), posts: l.posts.map(p => [p, P.name(p)]).sort((a, b) => a[1].localeCompare(b[1])) });
   }));
   const chosen = b => { const l = (Array.isArray(b.list) ? b.list : []).slice(0, 500).map(x => ({ page: String(x.page), key: String(x.key), draft: x.draft == null ? null : String(x.draft) })); if (!l.length) throw bad('Choose at least one change.'); return l; };
-  api.post('/publish', wrap(async (req, res) => {
-    const l = chosen(req.body);
-    if (!await ask()) throw bad('The live website is not connected to the edit page yet, so nothing was published.', 503);
-    await texts.publish(l, req.user.email);
-    const now = await ask(), same = x => texts.rows().some(y => y.page === x.page && y.key === x.key && y.draft !== y.live);
-    res.json({ changed: l.filter(same).length, unseen: now ? now.missing.filter(([p, k]) => l.some(x => x.page === p && x.key === k)).length : null });
-  }));
   // Undo: staging goes back to what the live site shows. For a text that lost its place, the edit is dropped.
   api.post('/undo', wrap(async (req, res) => {
     for (const x of chosen(req.body)) {

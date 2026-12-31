@@ -1,4 +1,4 @@
-// Edit page: tap a text, change it, Save. And the list of pages and unpublished changes at /edit.
+// Edit page: tap a text, change it, Save. And at /edit the list of pages and changes (staging), or copying from staging (live).
 (function () {
   var doc = document.documentElement, page = doc.dataset.edit;
   function el(tag, attrs) {
@@ -15,35 +15,58 @@
 
   // ------------------------------------------------ /edit: pages and unpublished changes
   var home = document.getElementById('mte-home');
+  if (home && home.dataset.site === 'live') {
+    var done = '';
+    var put = function (h) { return h === '' ? el('em', {}, '(removed)') : el('span', { innerHTML: h }); };
+    var list2 = function () {
+      home.textContent = ''; home.append(el('h1', {}, 'Copy from staging'), el('p', { role: 'status' }, 'Comparing the live website with staging…'));
+      return call('GET', 'copy').then(function (d) {
+        var boxes = d.items.map(function (x) { return el('input', { type: 'checkbox', checked: true, 'aria-label': 'Copy this change', onchange: tell }); });
+        var go = el('button', { type: 'button', class: 'mte-btn on', onclick: function () {
+          var l = d.items.filter(function (x, i) { return boxes[i].checked; }), n = l.length === 1 ? 'this change' : 'these ' + l.length + ' changes';
+          if (!confirm('Copy ' + n + ' to the live website? Candidates and visitors will see ' + (l.length === 1 ? 'it' : 'them') + ' at once.')) return;
+          go.disabled = true; go.textContent = 'Copying…';
+          call('POST', 'copy', { list: l.map(function (x) { return { id: x.id, hash: x.hash }; }) }).then(function (r) { done = 'Copied ' + (r.copied === 1 ? '1 change' : r.copied + ' changes') + '. The live website uses ' + (r.copied === 1 ? 'it' : 'them') + ' now.'; return list2(); })
+            .catch(function (e) { alert(e.message); list2(); });
+        } });
+        function tell() { var n = boxes.filter(function (b) { return b.checked; }).length; go.disabled = !n; go.textContent = 'Copy ' + (n === 1 ? '1 change' : n + ' changes') + ' to live'; }
+        function q(x) {
+          var a = x.now, b = x.next, same = a && a.text === b.text, out = [];
+          out.push(el('p', {}, el('b', {}, !a ? 'New question' : b.status === a.status ? 'Changed question' : b.status === 'approved' ? 'Question back in use' : 'Question taken out of use')));
+          if (a && !same) out.push(el('p', { class: 'was' }, 'Before: ' + a.text));
+          out.push(el('p', {}, (a && !same ? 'Now: ' : '') + b.text));
+          if (a && a.guide !== b.guide) out.push(el('details', {}, el('summary', {}, 'The scoring guide changed'), el('p', { class: 'was' }, 'Before: ' + (a.guide || '(none)')), el('p', {}, 'Now: ' + (b.guide || '(none)'))));
+          if (a && JSON.stringify([a.roles, a.topic, a.roleTopics]) !== JSON.stringify([b.roles, b.topic, b.roleTopics])) out.push(el('p', {}, 'Its roles or topic changed.'));
+          return out;
+        }
+        function row(x, i) { return el('label', { class: 'mte-ch' }, boxes[i], el('div', {}, x.kind === 'question' ? q(x) : [el('p', {}, el('b', {}, x.name)), el('p', { class: 'was' }, 'Before: ', put(x.before)), el('p', {}, 'Now: ', put(x.after))])); }
+        var rows = d.items.map(row), of = function (k) { return rows.filter(function (r, i) { return d.items[i].kind === k; }); }, Q = of('question'), T = of('text');
+        tell(); home.textContent = '';
+        home.append.apply(home, [el('h1', {}, 'Copy from staging'), el('p', {}, 'This is the live website. Below is what differs from staging. Untick anything you do not want yet. Applications are never touched.'), el('p', { role: 'status' }, done)]
+          .concat(d.items.length ? [d.closed && Q.length ? el('p', { class: 'mte-note' }, 'Some application pages still show the Google Form here. Each one changes to our own form once it has an approved question in every topic.') : '', el('div', { class: 'mte-acts' }, go)] : [el('p', {}, 'Nothing to copy: the live website already has the same questions and wording as staging.')],
+            Q.length ? [el('h2', {}, 'Interview questions (' + Q.length + ')')].concat(Q) : [], T.length ? [el('h2', {}, 'Wording (' + T.length + ')')].concat(T) : [],
+            d.skipped.length ? [el('h2', {}, 'Cannot be copied yet'), el('p', {}, 'These belong to a newer version of the website than the live one. They can be copied after that version is pushed live.'), el('ul', {}, d.skipped.map(function (t) { return el('li', {}, t); }))] : [],
+            [el('p', { style: 'margin-top:40px;color:#555' }, 'Signed in as ' + d.user + '. ', el('a', { href: '/apply/login?to=edit' }, 'Switch account'), ' · ', el('a', { href: d.staging + '/edit' }, 'Edit on staging'), ' · ', el('a', { href: '/apply/review' }, 'Applications'))]).filter(Boolean));
+      }).catch(function (e) { home.textContent = ''; home.append(el('h1', {}, 'Copy from staging'), el('p', {}, e.message), el('button', { type: 'button', class: 'mte-btn', onclick: list2 }, 'Try again')); });
+    };
+    list2(); return;
+  }
   if (home) {
     var said = '';
     var draw = function () {
       return call('GET', 'home').then(function (d) {
-        var boxes = [], msg = el('p', { role: 'status' }, said), ids = function (l) { return l.map(function (x) { return { page: x.page, key: x.key, draft: x.draft }; }); };
+        var msg = el('p', { role: 'status' }, said), ids = function (l) { return l.map(function (x) { return { page: x.page, key: x.key, draft: x.draft }; }); };
         var links = function (l) { return el('ul', { class: 'mte-list' }, l.map(function (x) { return el('li', {}, el('a', { href: x[0].indexOf('/edit/') === 0 ? x[0] : '/edit/page?p=' + encodeURIComponent(x[0]) }, x[1])); })); };
         var said2 = function (html) { return html === '' ? el('em', {}, '(removed)') : el('span', { innerHTML: html }); };
         function undo(x, ask) { return function () { if (confirm(ask)) call('POST', 'undo', { list: ids([x]) }).then(function () { said = 'Undone.'; return draw(); }).catch(function (e) { alert(e.message); }); }; }
-        function row(x, box) {
-          return el('div', { class: 'mte-ch' }, box || el('span'), el('div', {}, el('p', {}, el('a', { href: x.open }, x.name)), el('p', { class: 'was' }, 'Before: ', said2(x.before)), el('p', {}, 'Now: ', said2(x.after)),
-            el('button', { type: 'button', class: 'mte-link', onclick: undo(x, box ? 'Undo this change? Staging goes back to the wording under "Before".' : 'Remove this edit?') }, box ? 'Undo' : 'Remove this edit')));
+        function row(x, kept) {
+          return el('div', { class: 'mte-ch solo' }, el('div', {}, el('p', {}, el('a', { href: x.open }, x.name)), el('p', { class: 'was' }, 'Before: ', said2(x.before)), el('p', {}, 'Now: ', said2(x.after)),
+            el('button', { type: 'button', class: 'mte-link', onclick: undo(x, kept ? 'Undo this change? Staging goes back to the wording under "Before".' : 'Remove this edit?') }, kept ? 'Undo' : 'Remove this edit')));
         }
-        var go = el('button', { type: 'button', class: 'mte-btn on', onclick: function () {
-          var l = d.waiting.filter(function (x, i) { return boxes[i].checked; });
-          if (!confirm('Publish ' + (l.length === 1 ? 'this change' : 'these ' + l.length + ' changes') + ' on the live website?')) return;
-          go.disabled = true; go.textContent = 'Publishing…';
-          call('POST', 'publish', { list: ids(l) }).then(function (r) {
-            said = r.unseen == null ? 'Published, but the live website did not answer just now. Please check it in a minute.'
-              : r.unseen ? 'Published. ' + r.unseen + ' of them will not show yet, because that part of the live website is still an older version. They will appear when that page is next pushed live.' : 'Published. The live website shows it now.';
-            if (r.changed) said += ' ' + r.changed + ' changed again meanwhile, so they are still in the list.';
-            return draw();
-          }).catch(function (e) { alert(e.message); tell(); });
-        } });
-        function tell() { var n = boxes.filter(function (b) { return b.checked; }).length; go.disabled = !n || !d.live; go.textContent = 'Publish ' + (n === 1 ? '1 change' : n + ' changes'); }
-        boxes = d.waiting.map(function (x) { return el('input', { type: 'checkbox', checked: true, 'aria-label': 'Publish this change on ' + x.name, onchange: tell }); });
-        tell();
         home.textContent = '';
-        home.append.apply(home, [el('h1', {}, 'Edit the website'), el('p', {}, 'Open a page, tap any text to change it, and press Save. Your change shows on staging at once. The live website changes only when you publish.'), msg]
-          .concat(d.waiting.length ? [el('h2', {}, 'Not published yet (' + d.waiting.length + ')'), d.live ? '' : el('p', { class: 'mte-note' }, 'The live website is not connected to this page yet, so these changes show only on staging.')].concat(d.waiting.map(function (x, i) { return row(x, boxes[i]); }), [el('div', { class: 'mte-acts' }, go)]) : [],
+        home.append.apply(home, [el('h1', {}, 'Edit the website'), el('p', {}, 'Open a page, tap any text to change it, and press Save. Your change shows on staging at once. The live website changes only when you copy it there.'), msg,
+            el('div', { class: 'mte-acts' }, el('a', { class: 'mte-btn on', href: d.liveUrl + '/edit' }, 'Copy to the live website')), el('p', {}, 'This opens a page on the live website that lists every change in wording and in the interview questions. Nothing changes there until you confirm.')]
+          .concat(d.waiting.length ? [el('h2', {}, 'Wording not on the live website yet (' + d.waiting.length + ')'), d.live ? '' : el('p', { class: 'mte-note' }, 'The live website did not answer just now, so this list may be out of date.')].concat(d.waiting.map(function (x) { return row(x, true); })) : [],
             d.lost.length ? [el('h2', {}, 'Edits that no longer show'), el('p', {}, 'The original text of these was changed or moved later, so the edits have no place on the page now. Make the change again there if you still want it.')].concat(d.lost.map(function (x) { return row(x); })) : [],
             [el('h2', {}, 'Application forms'), links(d.forms), el('p', {}, el('a', { href: '/apply/review' }, 'Interview questions are in the question bank')), el('h2', {}, 'Pages'), links(d.pages), el('h2', {}, 'Articles'), links(d.posts), el('p', { style: 'margin-top:40px;color:#555' }, 'Signed in as ' + d.user + '. ', el('a', { href: '/apply/login?to=edit' }, 'Switch account'))]));
       }).catch(function (e) { home.textContent = ''; home.append(el('p', {}, e.message)); });
@@ -63,7 +86,7 @@
   wrap.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); }); // keep the text selected
   function idle() {
     bar.textContent = '';
-    bar.append(el('a', { href: '/edit' }, '← All pages'), el('span', { class: 'grow' }, el('b', {}, doc.dataset.name)), el('a', { href: doc.dataset.view || page }, 'See it on staging'), count ? el('a', { href: '/edit' }, count === 1 ? '1 change to publish' : count + ' changes to publish') : '', note);
+    bar.append(el('a', { href: '/edit' }, '← All pages'), el('span', { class: 'grow' }, el('b', {}, doc.dataset.name)), el('a', { href: doc.dataset.view || page }, 'See it on staging'), count ? el('a', { href: '/edit' }, count === 1 ? '1 change not on live' : count + ' changes not on live') : '', note);
     fit();
   }
   function tools() {
@@ -162,7 +185,7 @@
     call('GET', 'blocks?page=' + encodeURIComponent(page)).then(function (r) {
       B = r.blocks; count = r.count;
       document.querySelectorAll('[data-k]').forEach(function (n) { var b = B[n.dataset.k]; if (b && b.waiting) n.classList.add('mte-waiting'); });
-      say('Tap any outlined text to change it.' + (count ? ' Green outlines are changes you have not published yet.' : '')); idle();
+      say('Tap any outlined text to change it.' + (count ? ' Green outlines are changes that are not on the live website yet.' : '')); idle();
     }).catch(function (e) { say(e.message, true); fit(); });
   }
   if (page === 'form') document.addEventListener('mte-ready', begin); else begin();

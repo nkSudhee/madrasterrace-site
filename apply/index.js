@@ -418,5 +418,13 @@ module.exports = function apply({ liveHosts }) {
   }
   // A made-up candidate, for reading and editing the whole form on /edit
   const sample = role => ({ user: { email: 'candidate@example.com', name: '' }, form: form('staging', role, wording.now('staging')), topics: ROLES[role].topics });
-  return { router: r, page, formPage, sample, auth: { userOf, isDirector, origin, envOf, ready: () => !!store && GOOGLE } };
+  // The question bank, for copying it from staging to live (edit/copy.js)
+  const bank = {
+    q, clean: cleanQ, refresh: async () => { await refreshOpen(); return [...open]; },
+    async transaction(fn) {
+      const c = await store.pool.connect();
+      try { await c.query('BEGIN'); await fn(c); await c.query('COMMIT'); } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+    },
+  };
+  return { router: r, page, formPage, sample, bank, openOn, auth: { userOf, isDirector, origin, envOf, ready: () => !!store && GOOGLE } };
 };

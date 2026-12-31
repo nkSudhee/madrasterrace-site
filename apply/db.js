@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS careers.applications (
   UNIQUE (env, role, google_sub));
 -- Out of the main list without a decision; can be brought back
 ALTER TABLE careers.applications ADD COLUMN IF NOT EXISTS set_aside boolean NOT NULL DEFAULT false;
+-- What the candidate sees on signing in again: null (received), 'shortlist' or 'decline'. Changed only by a director's own press
+ALTER TABLE careers.applications ADD COLUMN IF NOT EXISTS told text;
 CREATE TABLE IF NOT EXISTS careers.files (
   application_id int NOT NULL REFERENCES careers.applications(id) ON DELETE CASCADE, kind text NOT NULL, mime text NOT NULL,
   data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (application_id, kind));

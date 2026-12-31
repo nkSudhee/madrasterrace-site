@@ -53,7 +53,7 @@
     function tick(a) { return el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: !!chosen[a.id], 'aria-label': 'Select ' + a.name, onchange: function (e) { chosen[a.id] = e.target.checked; tell(); } })); }
     var closed = roles.filter(function (r) { return L.open.indexOf(r) < 0; });
     show(bar('list'), el('h1', {}, L.env === 'staging' ? 'Applications (staging, for testing)' : 'Applications'),
-      closed.length ? el('p', { class: 'note' }, 'Not open yet: ' + closed.map(roleName).join(', ') + '. Each needs at least one approved question in every topic. Until then that page shows the Google Form.') : null,
+      L.off ? el('p', { class: 'note' }, 'Our own forms are switched off here. Candidates see the Google Forms, and new applications arrive there.') : closed.length ? el('p', { class: 'note' }, 'Not open yet: ' + closed.map(roleName).join(', ') + '. Each needs at least one approved question in every topic. Until then that page shows the Google Form.') : null,
       !L.ai ? el('p', { class: 'note' }, '"Run with AI" will appear here once the Claude key is set up. Applications still arrive and are listed newest first.') : null,
       el('div', { class: 'bar' }, pick([['all', 'All roles']].concat(roles.map(function (r) { return [r, roleName(r)]; })), filter, function (v) { filter = v; drawList(); }, 'Role'),
         pick([['best', 'Best answered first'], ['new', 'Newest first'], ['start', 'Earliest start date'], ['days', 'Longest duration']], sort, function (v) { sort = v; drawList(); }, 'Order'),
@@ -72,6 +72,11 @@
       el('button', { type: 'button', class: 'link', onclick: function (e) { var b = e.target; b.disabled = true; call('POST', 'chat-test', {}).then(function () { alert('Sent. Please look in Google Chat.'); }, fail).then(list); } }, 'Send a trial message')]));
     root.append(el('p', { class: 'dim' }, L.office === 'not set' ? 'Office system alerts for new applications are not set up yet.' : ['Office system alerts for new applications: ' + L.office + '. ',
       el('button', { type: 'button', class: 'link', onclick: function (e) { var b = e.target; b.disabled = true; call('POST', 'office-test', {}).then(function () { alert('Sent. Please look at the bell and your tasks in the office system.'); }, fail).then(list); } }, 'Send a trial alert')]));
+    var where = L.env === 'staging' ? 'staging' : 'the live website';
+    root.append(el('p', { class: 'dim' }, (L.off ? 'The Google Forms are showing on ' : 'Our own forms are in use on ') + where + '. ',
+      el('button', { type: 'button', class: 'link', onclick: function () {
+        if (confirm(L.off ? 'Show our own forms on ' + where + ' again?' : 'Go back to the Google Forms on ' + where + '? Applications you already have stay here. Candidates who are halfway through will see the Google Form instead.')) call('POST', 'own-form', { on: L.off }).then(list).catch(fail);
+      } }, L.off ? 'Use our own forms' : 'Go back to the Google Forms')));
     tell();
     if (L.list.some(function (a) { return a.run === 'running'; })) again('list', function (d) { L = d; drawList(); });
   }

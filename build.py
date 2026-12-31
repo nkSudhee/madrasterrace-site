@@ -224,7 +224,8 @@ def excerpt(p, n=170):
 NAV = [("Home", "/"), ("Our Story", "/our-story"), ("Philosophy", "/philosophy"), ("Explore", "/explore"),
        ("Offerings", "/offerings"), ("Internship", "/internship"), ("Contact Us", "/contact-us")]
 
-# The Chat button on every page but the application forms (Sudhee, 2026-12-31): opens WhatsApp with the office number
+# The Chat button on every page but the application forms (Sudhee, 2026-12-31): opens WhatsApp with the office number.
+# On staging only, until Sudhee says it can go live: then drop the STAGING check in layout()
 CHAT_URL = "https://wa.me/917200090909?text=" + urllib.parse.quote("Hello Madras Terrace, I found you on your website. ")
 CHAT = f'''<a class="chat" href="{CHAT_URL}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8.3 10.4h7.4M8.3 13.6h4.8"/></svg><b>Chat<span> on WhatsApp</span></b></a>'''
 
@@ -274,7 +275,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 {body}
 </main>
 <footer>&copy; {YEAR} by Madras Terrace</footer>
-{"" if path.strip("/") in FORMS else CHAT}
+{CHAT if STAGING and path.strip("/") not in FORMS else ""}
 <a class="totop" href="#top" aria-label="Back to top">&uarr;</a>
 </body>
 </html>

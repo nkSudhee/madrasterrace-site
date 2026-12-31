@@ -31,7 +31,7 @@ const link = f => `/apply/web/${f}?v=${ASSETS[f].v}`;
 
 module.exports = function apply({ liveHosts }) {
   const r = express.Router();
-  let store = null, dbError = '', open = new Set(), everyone = {};         // open: roles that show our form
+  let store = null, dbError = '', open = new Set(), everyone = {}, off = new Set(); // open: roles that show our form; off: 'live' or 'staging' when a director went back to the Google Forms
   const q = (sql, args) => store.pool.query(sql, args);
   const hostOf = req => (req.headers.host || '').toLowerCase();
   const envOf = req => liveHosts.has(hostOf(req).split(':')[0]) ? 'live' : 'staging';
@@ -39,9 +39,13 @@ module.exports = function apply({ liveHosts }) {
   const origin = req => (isLocal(req) ? 'http://' : 'https://') + hostOf(req);
 
   // ---------------------------------------------------------------- start-up and housekeeping
+  let worked = false; // Claude has answered at least once for this database
+  const openOn = req => off.has(envOf(req)) ? [] : [...open];
   async function refreshOpen() {
     const rows = (await q("SELECT r AS role, COALESCE(role_topics->>r, topic) AS topic, count(*)::int AS n FROM careers.questions, unnest(roles) AS r WHERE status='approved' GROUP BY 1, 2")).rows;
-    open = new Set(Object.keys(ROLES).filter(k => GOOGLE && ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
+    open = new Set(Object.keys(ROLES).filter(k => GOOGLE && DIRECTORS.size && ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
+    off = new Set((await q("SELECT key FROM careers.settings WHERE key LIKE 'off:%' AND value='1'")).rows.map(x => x.key.slice(4)));
+    worked = (await q('SELECT EXISTS (SELECT 1 FROM careers.questions WHERE ai_answers IS NOT NULL) OR EXISTS (SELECT 1 FROM careers.applications WHERE review IS NOT NULL OR first_review IS NOT NULL) AS w')).rows[0].w;
     everyone = Object.fromEntries(rows.filter(x => x.topic === 'everyone').map(x => [x.role, x.n]));
   }
   async function start() {
@@ -67,7 +71,7 @@ module.exports = function apply({ liveHosts }) {
       if (x) await q('UPDATE careers.questions SET ai_answers=$2 WHERE id=$1 AND text=$3', [id, JSON.stringify(await ai.reference(plain(x.text))), x.text]);
     } catch (e) { console.error('apply: reference answers', e.message); }
   }
-  if (E.DATABASE_URL) { start(); setInterval(() => store && tidy(), DAY / 4).unref(); setInterval(() => store && refreshOpen().catch(() => {}), 300000).unref(); }
+  if (E.DATABASE_URL) { start(); setInterval(() => store && tidy(), DAY / 4).unref(); setInterval(() => store && refreshOpen().catch(e => { open = new Set(); console.error('apply: database,', e.message); }), 60000).unref(); }
 
   // ---------------------------------------------------------------- sign-in with Google
   const sign = v => crypto.createHmac('sha256', store.secret).update(v).digest('base64url');
@@ -91,7 +95,7 @@ module.exports = function apply({ liveHosts }) {
   r.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
     // Which parts are set up, for checking the setup from outside. Yes or no only, never any values.
-    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), directors: DIRECTORS.size > 0, chat: chat.state(), office: office.state(), open: [...open] });
+    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), scoringWorked: worked, directors: DIRECTORS.size > 0, chat: chat.state(), office: office.state(), open: openOn(req) });
     if (!store || !GOOGLE) return res.status(503).type('text').send('Applications are not open yet.');
     // Changes are accepted only from our own pages
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin(req)) return res.status(403).json({ error: 'Please reload the page and try again.' });
@@ -139,7 +143,7 @@ module.exports = function apply({ liveHosts }) {
   r.get('/api/state', wrap(async (req, res) => {
     const role = roleOf(req.query.role); req.user = userOf(req);
     const a = req.user && await mine(req, role);
-    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(envOf(req), role, wording.visible(envOf(req), a)), app: a ? await publicApp(a) : null, open: open.has(role) });
+    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(envOf(req), role, wording.visible(envOf(req), a)), app: a ? await publicApp(a) : null, open: openOn(req).includes(role) });
   }));
 
   async function draw(role) {
@@ -158,7 +162,7 @@ module.exports = function apply({ liveHosts }) {
   }
   r.post('/api/start', json, candidate, wrap(async (req, res) => {
     const role = roleOf(req.body.role);
-    if (!open.has(role)) throw bad('Applications are closed at the moment.', 503);
+    if (!openOn(req).includes(role)) throw bad('Applications are closed at the moment.', 503);
     if (req.body.consent !== true) throw bad('Please tick the box to agree before you start.');
     if (!await mine(req, role)) {
       const qs = await draw(role);
@@ -303,7 +307,7 @@ module.exports = function apply({ liveHosts }) {
   rv.get('/list', wrap(async (req, res) => {
     const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, first_review, set_aside, told, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
       ORDER BY status='submitted' DESC, (review->>'percent')::int DESC NULLS LAST, submitted_at DESC`, [envOf(req)])).rows;
-    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), chat: chat.state(), office: office.state(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
+    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), off: off.has(envOf(req)), chat: chat.state(), office: office.state(), open: openOn(req), roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
       list: rows.map(a => ({ id: a.id, ref: a.ref, role: a.role, name: a.details.name || a.email, college: a.details.college, start: a.details.start, days: a.details.days, status: a.status, decision: a.decision,
         percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : a.first_review && !a.alerted_at ? a.first_review.ai.band : null, alerted: !!a.alerted_at, aside: a.set_aside, told: a.told, run: runs.get(a.id), waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
   }));
@@ -332,6 +336,11 @@ module.exports = function apply({ liveHosts }) {
   rv.post('/portfolio/:id', wrap(async (req, res) => {
     await q('UPDATE careers.applications SET portfolio_received=$3 WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req), req.body.received === true]);
     res.json({ ok: true });
+  }));
+  // The way back to the Google Forms, and forward again, for the site it is pressed on. Applications already in are kept.
+  rv.post('/own-form', wrap(async (req, res) => {
+    await q('INSERT INTO careers.settings VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2', ['off:' + envOf(req), req.body.on === true ? '0' : '1']);
+    await refreshOpen(); res.json({ ok: true });
   }));
   rv.post('/chat-test', wrap(async (req, res) => {
     if (!await chat.send((envOf(req) === 'live' ? '' : 'TEST (staging): ') + 'This is a trial message from the applications page. New applications will be announced here.')) throw bad('The message did not go through: ' + chat.state() + '.', 502);
@@ -405,7 +414,7 @@ module.exports = function apply({ liveHosts }) {
   // ... once it is open for that role
   function page(req, file) {
     const m = path.basename(path.dirname(file)), role = Object.hasOwn(ROLES, m) && m;
-    return role && store && open.has(role) ? formPage(file, role) : null;
+    return role && store && openOn(req).includes(role) ? formPage(file, role) : null;
   }
   // A made-up candidate, for reading and editing the whole form on /edit
   const sample = role => ({ user: { email: 'candidate@example.com', name: '' }, form: form('staging', role, wording.now('staging')), topics: ROLES[role].topics });

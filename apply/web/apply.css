@@ -23,6 +23,10 @@
 .ap .count{font-size:15px;color:var(--mute);margin:6px 0 0}
 .ap .note,.rv .note{border-left:4px solid var(--red);padding:3px 0 3px 16px;margin:0 0 24px}
 .ap .err{color:var(--red);font-weight:700}
+.ap .date{display:flex;gap:10px;max-width:340px}.ap .date input[type=text]{flex:1;min-width:0}
+.ap .cal{position:relative;overflow:hidden;display:flex;align-items:center;padding:0 16px;border:1px solid var(--red);border-radius:3px;color:var(--red);font-weight:700;font-size:16px}
+.ap .cal input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;margin:0}.ap .cal input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.ap .cal:hover{background:#fffdf8}
 .ap .file{border:1px dashed #8d867a;border-radius:3px;padding:16px;background:#fffdf8}
 .ap .file input{font:inherit;font-size:16px;max-width:100%}
 .ap .prompt{font-size:clamp(20px,2.6vw,23px);line-height:1.45;font-weight:700;margin:0 0 20px}

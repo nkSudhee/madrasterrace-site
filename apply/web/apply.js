@@ -60,9 +60,28 @@
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   // ------------------------------------------------ parts of the form
+  // Dates are always DD/MM/YYYY, whatever the phone or browser is set to. They are kept as YYYY-MM-DD.
+  function dateBox(id, f, value, set) {
+    var show = function (iso) { return /^\d{4}-\d\d-\d\d$/.test(iso || '') ? iso.split('-').reverse().join('/') : ''; };
+    var err = el('p', { class: 'err', role: 'alert' }), cal = el('input', { type: 'date', tabindex: '-1', 'aria-label': 'Choose from a calendar', value: value || '',
+      onclick: function () { try { cal.showPicker(); } catch (e) {} }, onchange: function () { box.value = show(cal.value); err.textContent = ''; set(cal.value); touch(); } });
+    var box = el('input', { id: id, name: f.key, type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'DD/MM/YYYY', maxlength: 10, 'aria-describedby': f.help ? id + '-h' : null, value: show(value),
+      oninput: function (e) {
+        if (e.inputType !== 'deleteContentBackward' && /^(\d\d|\d{1,2}\/\d\d)$/.test(box.value)) box.value += '/';
+        box.value = box.value.replace(/[-. ]/g, '/').replace(/\/\/+/g, '/');
+        var iso = read(); if (iso) err.textContent = ''; cal.value = iso; set(iso); touch();
+      },
+      onblur: function () { var iso = read(); if (iso) box.value = show(iso); err.textContent = box.value && !iso ? 'Please write the date as DD/MM/YYYY, for example 01/06/2027.' : ''; } });
+    function read() {
+      var m = box.value.match(/^(\d{1,2})\/?(\d{1,2})\/?(\d{4}|\d\d)$/); if (!m) return '';
+      var iso = (m[3].length === 2 ? '20' : '') + m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2), d = new Date(iso);
+      return !/^20/.test(iso) || isNaN(d) || d.toISOString().slice(0, 10) !== iso ? '' : iso;
+    }
+    return el('div', {}, el('div', { class: 'date' }, box, el('span', { class: 'cal' }, el('span', { 'aria-hidden': 'true' }, 'Calendar'), cal)), err);
+  }
   function field(f, value, set) {
     var id = 'f-' + f.key, area = f.type === 'area';
-    var i = el(area ? 'textarea' : 'input', { id: id, name: f.key, type: area ? null : f.type, min: f.min, max: f.max, class: area ? 'sm' : null, autocomplete: f.autocomplete, 'aria-describedby': f.help ? id + '-h' : null, value: value || '',
+    var i = f.type === 'date' ? dateBox(id, f, value, set) : el(area ? 'textarea' : 'input', { id: id, name: f.key, type: area ? null : f.type, min: f.min, max: f.max, class: area ? 'sm' : null, autocomplete: f.autocomplete, 'aria-describedby': f.help ? id + '-h' : null, value: value || '',
       oninput: function () { set(i.value); touch(); } });
     return el('div', { class: 'f' }, el('label', { for: id }, T('field.' + f.key + '.label')), f.help || (EDIT && f.helps) ? P('p', { class: 'help', id: id + '-h' }, 'field.' + f.key + '.help') : null, i);
   }

@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS careers.applications (
 ALTER TABLE careers.applications ADD COLUMN IF NOT EXISTS set_aside boolean NOT NULL DEFAULT false;
 -- What the candidate sees on signing in again: null (received), 'shortlist' or 'decline'. Changed only by a director's own press
 ALTER TABLE careers.applications ADD COLUMN IF NOT EXISTS told text;
+-- Reference numbers, MT-YYMMDDNN: one count a year for the live site and one for staging, which may share a number
+CREATE TABLE IF NOT EXISTS careers.counters (env text NOT NULL, year int NOT NULL, n int NOT NULL, PRIMARY KEY (env, year));
+ALTER TABLE careers.applications DROP CONSTRAINT IF EXISTS applications_ref_key;
+CREATE UNIQUE INDEX IF NOT EXISTS applications_env_ref ON careers.applications (env, ref);
 CREATE TABLE IF NOT EXISTS careers.files (
   application_id int NOT NULL REFERENCES careers.applications(id) ON DELETE CASCADE, kind text NOT NULL, mime text NOT NULL,
   data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (application_id, kind));

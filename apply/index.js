@@ -11,6 +11,8 @@ const express = require('express');
 const { ROLES, TOPICS, SHARED } = require('./roles');
 const db = require('./db');
 const ai = require('./ai');
+const texts = require('../edit/texts');
+const wording = require('./wording');
 
 const E = process.env;
 const AUTH_URL = E.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -41,7 +43,7 @@ module.exports = function apply({ liveHosts }) {
     everyone = Object.fromEntries(rows.filter(x => x.topic === 'everyone').map(x => [x.role, x.n]));
   }
   async function start() {
-    try { store = await db.open(E.DATABASE_URL); await refreshOpen(); console.log('apply: ready, open for', [...open].join(', ') || 'no role yet'); tidy(); }
+    try { store = await db.open(E.DATABASE_URL); await texts.start(store.pool); await refreshOpen(); console.log('apply: ready, open for', [...open].join(', ') || 'no role yet'); tidy(); }
     catch (e) { store = null; dbError = e.code || 'error'; console.error('apply: database not ready,', e.message); setTimeout(start, 60000).unref(); }
   }
   // Every 6 hours: delete old applications
@@ -77,7 +79,9 @@ module.exports = function apply({ liveHosts }) {
     return o.exp > Date.now() ? o : null;
   }
   const cookie = (req, n) => { const m = (req.headers.cookie || '').match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m && m[1]; };
-  const setCookie = (req, res, n, v, age) => res.append('Set-Cookie', `${n}=${v}; Path=/apply; HttpOnly; SameSite=Lax; Max-Age=${age}${isLocal(req) ? '' : '; Secure'}`);
+  const setCookie = (req, res, n, v, age, at = '/apply') => res.append('Set-Cookie', `${n}=${v}; Path=${at}; HttpOnly; SameSite=Lax; Max-Age=${age}${isLocal(req) ? '' : '; Secure'}`);
+  // The sign-in also covers /edit, so its cookie is for the whole site. Earlier ones were for /apply only: those are cleared.
+  const setUser = (req, res, v, age) => { setCookie(req, res, 'mt_user', '', 0); setCookie(req, res, 'mt_user', v, age, '/'); };
   const userOf = req => { const u = unseal(cookie(req, 'mt_user')); return u && u.kind === 'user' ? u : null; };
   const isDirector = u => !!u && DIRECTORS.has(u.email);
 
@@ -96,9 +100,9 @@ module.exports = function apply({ liveHosts }) {
     res.set('Cache-Control', 'public, max-age=31536000, immutable').type(path.extname(req.params.f)).send(a.b);
   });
 
-  const back = to => to === 'review' ? '/apply/review' : '/' + (ROLES[to] ? to : 'internship');
+  const back = to => to === 'review' ? '/apply/review' : to === 'edit' ? '/edit' : '/' + (ROLES[to] ? to : 'internship');
   r.get('/login', (req, res) => {
-    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || req.query.to === 'review' ? req.query.to : 'internship', exp: Date.now() + 600000 });
+    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || ['review', 'edit'].includes(req.query.to) ? req.query.to : 'internship', exp: Date.now() + 600000 });
     setCookie(req, res, 'mt_state', state, 600);
     res.redirect(AUTH_URL + '?' + new URLSearchParams({ client_id: E.GOOGLE_CLIENT_ID, redirect_uri: origin(req) + '/apply/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' }));
   });
@@ -112,10 +116,10 @@ module.exports = function apply({ liveHosts }) {
     // The token comes straight from Google over HTTPS, so its contents can be trusted without checking the signature again
     const c = JSON.parse(Buffer.from((await t.json()).id_token.split('.')[1], 'base64url'));
     if (c.aud !== E.GOOGLE_CLIENT_ID || !c.email || c.email_verified !== true) return res.redirect(back(st.to) + '?signin=retry');
-    setCookie(req, res, 'mt_user', seal({ kind: 'user', sub: c.sub, email: c.email.toLowerCase(), name: clip(c.name, 120), exp: Date.now() + 7 * DAY }), 7 * 86400);
+    setUser(req, res, seal({ kind: 'user', sub: c.sub, email: c.email.toLowerCase(), name: clip(c.name, 120), exp: Date.now() + 7 * DAY }), 7 * 86400);
     res.redirect(back(st.to));
   }));
-  r.post('/api/logout', (req, res) => { setCookie(req, res, 'mt_user', '', 0); res.json({ ok: true }); });
+  r.post('/api/logout', (req, res) => { setUser(req, res, '', 0); res.json({ ok: true }); });
 
   // ---------------------------------------------------------------- the candidate's form
   const json = express.json({ limit: '200kb' });
@@ -128,12 +132,12 @@ module.exports = function apply({ liveHosts }) {
   const files = async id => (await q('SELECT kind, length(data) AS size FROM careers.files WHERE application_id=$1', [id])).rows;
   const publicApp = async a => a && { ref: a.ref, status: a.status, details: a.details, questions: a.questions, answers: a.answers, typing: a.typing, situations: a.situations,
     portfolioBy: a.portfolio_by, portfolioLink: a.portfolio_link, portfolioNote: a.portfolio_note, aiUse: a.ai_use, aiNote: a.ai_note, alerted: !!a.alerted_at, files: await files(a.id) };
-  const form = role => { const { title, portfolio, fields, situations } = ROLES[role]; return { role, title, portfolio, fields, situations: situations || [], topics: TOPICS, everyone: everyone[role] || 0 }; };
+  const form = (env, role) => { const { title, portfolio, fields, situations } = wording.role(env, role); return { role, title, portfolio, fields, situations, everyone: everyone[role] || 0, text: wording.now(env) }; };
 
   r.get('/api/state', wrap(async (req, res) => {
     const role = roleOf(req.query.role); req.user = userOf(req);
     const a = req.user && await mine(req, role);
-    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(role), app: a ? await publicApp(a) : null, open: open.has(role) });
+    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(envOf(req), role), app: a ? await publicApp(a) : null, open: open.has(role) });
   }));
 
   async function draw(role) {
@@ -200,7 +204,7 @@ module.exports = function apply({ liveHosts }) {
 
   const words = s => (String(s || '').match(/\S+/g) || []).length;
   function missing(a, have) {
-    const R = ROLES[a.role], out = [];
+    const R = wording.role(a.env, a.role), out = [];
     for (const f of R.fields) if (f.required && !a.details[f.key]) out.push(f.label);
     if (a.details.mobile && a.details.mobile.replace(/\D/g, '').length < 10) out.push('A mobile number with at least 10 digits');
     if (!a.portfolio_by) out.push('How you will send your portfolio');
@@ -293,7 +297,7 @@ module.exports = function apply({ liveHosts }) {
     const a = (await q('SELECT * FROM careers.applications WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req)])).rows[0];
     if (!a) throw bad('Not found.', 404);
     const { google_sub, checking_at, ...rest } = a;
-    res.json({ ...rest, run: runs.get(a.id), files: await files(a.id), fields: ROLES[a.role].fields.map(f => [f.key, f.label]), situationList: (ROLES[a.role].situations || []).map(s => s[0]) });
+    res.json({ ...rest, run: runs.get(a.id), files: await files(a.id), fields: wording.role(a.env, a.role).fields.map(f => [f.key, f.label]), situationList: wording.role(a.env, a.role).situations.map(s => s[0]) });
   }));
   rv.get('/file/:id/:kind', wrap(async (req, res) => {
     const f = (await q('SELECT f.mime, f.data, a.ref FROM careers.files f JOIN careers.applications a ON a.id=f.application_id WHERE a.id=$1 AND a.env=$2 AND f.kind=$3', [intId(req.params.id), envOf(req), req.params.kind])).rows[0];
@@ -365,14 +369,17 @@ module.exports = function apply({ liveHosts }) {
     res.status(e.expose ? e.code || e.status || 400 : 500).json({ error: e.code && e.expose ? e.message : 'Something went wrong. Please try again.' });
   });
 
-  // Swaps the Google Form in the built page for ours, once it is open for that role
+  // Swaps the Google Form in the built page for ours
+  function formPage(file, role) {
+    return fs.readFileSync(file, 'utf8').replace(/<iframe class="gform"[\s\S]*?<\/iframe>/, () => `<div id="apply" class="ap" data-role="${role}"><noscript><p>Please turn on JavaScript in your browser to apply.</p></noscript><p class="ap-load">Loading…</p></div><script src="${link('apply.js')}" defer></script>`)
+      .replace('</head>', () => `<link rel="stylesheet" href="${link('apply.css')}">\n</head>`);
+  }
+  // ... once it is open for that role
   function page(req, file) {
     const m = path.basename(path.dirname(file)), role = Object.hasOwn(ROLES, m) && m;
-    if (!role || !store || !open.has(role)) return null;
-    const html = fs.readFileSync(file, 'utf8');
-    const out = html.replace(/<iframe class="gform"[\s\S]*?<\/iframe>/, () => `<div id="apply" class="ap" data-role="${role}"><noscript><p>Please turn on JavaScript in your browser to apply.</p></noscript><p class="ap-load">Loading…</p></div><script src="${link('apply.js')}" defer></script>`)
-      .replace('</head>', () => `<link rel="stylesheet" href="${link('apply.css')}">\n</head>`);
-    return out === html ? null : out;
+    return role && store && open.has(role) ? formPage(file, role) : null;
   }
-  return { router: r, page };
+  // A made-up candidate, for reading and editing the whole form on /edit
+  const sample = role => ({ user: { email: 'candidate@example.com', name: '' }, form: form('staging', role), topics: ROLES[role].topics });
+  return { router: r, page, formPage, sample, auth: { userOf, isDirector, origin, envOf, ready: () => !!store && GOOGLE } };
 };

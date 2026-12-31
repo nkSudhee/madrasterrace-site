@@ -10,6 +10,7 @@ const STAGE = fs.existsSync(path.join(__dirname, 'public-staging')) ? path.join(
 const host = req => (req.headers.host || '').toLowerCase().split(':')[0];
 const app = express();
 const apply = require('./apply')({ liveHosts: LIVE_HOSTS });
+const edit = require('./edit')({ live: LIVE, stage: STAGE, apply });
 app.disable('x-powered-by');
 app.use(compression());
 app.use((req, res, next) => {
@@ -20,6 +21,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/apply', apply.router);
+app.use('/edit', edit.router);
 // Browsers ask for /favicon.ico on their own; send them to the same 32px icon the pages link to.
 const iconMatch = fs.readFileSync(path.join(LIVE, 'index.html'), 'utf8').match(/<link rel="icon"[^>]*href="([^"]+)"/);
 const ICON = iconMatch ? iconMatch[1].replace(/&amp;/g, '&') : null;
@@ -65,7 +67,9 @@ app.use((req, res) => {
   const f = path.join(req.pub, p, 'index.html');
   if (f.startsWith(req.pub) && fs.existsSync(f)) {
     const own = apply.page(req, f); // our own application form, where it is switched on
-    return own ? res.set('Cache-Control', 'no-store').type('html').send(own) : res.sendFile(f);
+    if (own) return res.set('Cache-Control', 'no-store').type('html').send(own);
+    const edited = edit.page(req.pub === LIVE ? 'live' : 'staging', p); // wording changed on /edit
+    return edited ? res.set('Cache-Control', 'public, max-age=0').type('html').send(edited) : res.sendFile(f);
   }
   // Wix addresses were not case-sensitive: /Contact-Us -> /contact-us
   const lower = p.toLowerCase();

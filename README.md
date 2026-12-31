@@ -17,5 +17,6 @@ Railway builds from `Dockerfile`: it runs `build.py` and then `node server.js`.
 `apply/` holds our own form for /internship, /junior-architect and /site-engineer, the directors' page (/apply/review) and the question bank.
 Until it is set up, and a role has an approved question in every topic, that role's page keeps showing its Google Form.
 Service variables: `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DIRECTOR_EMAILS` (comma separated), `ANTHROPIC_API_KEY`.
+Claude scores an application only when a director presses "Run with AI". At Submit it makes one short check for AI-written answers, to alert the candidate once; the directors can switch that off on /apply/review.
 Google sign-in needs the redirect addresses `https://new.madrasterrace.in/apply/callback` and `https://www.madrasterrace.com/apply/callback`.
 This repository is public: questions, scoring guides and applications live only in the database.

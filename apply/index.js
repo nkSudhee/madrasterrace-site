@@ -159,9 +159,14 @@ module.exports = function apply({ liveHosts }) {
     if (!open.has(role)) throw bad('Applications are closed at the moment.', 503);
     if (req.body.consent !== true) throw bad('Please tick the box to agree before you start.');
     if (!await mine(req, role)) {
-      const qs = await draw(role), ref = 'MT-' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
-      const ins = await q('INSERT INTO careers.applications (ref,env,role,google_sub,email,google_name,questions) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (env,role,google_sub) DO NOTHING',
-        [ref, envOf(req), role, req.user.sub, req.user.email, req.user.name, JSON.stringify(qs)]);
+      const qs = await draw(role);
+      // The number is given here, not at Submit, because candidates write it on the sketch and in the portfolio email.
+      // India date, then a count that restarts each year: 01 to 99, then 100. Counting in the database keeps two people apart.
+      const ins = await q(`WITH t AS (SELECT now() AT TIME ZONE 'Asia/Kolkata' AS d),
+        c AS (INSERT INTO careers.counters AS k SELECT $1, extract(year FROM d)::int, 1 FROM t ON CONFLICT (env, year) DO UPDATE SET n = k.n + 1 RETURNING n::text AS n)
+        INSERT INTO careers.applications (ref,env,role,google_sub,email,google_name,questions)
+        SELECT 'MT-' || to_char(d, 'YYMMDD') || lpad(n, greatest(2, length(n)), '0'), $1,$2,$3,$4,$5,$6 FROM t, c ON CONFLICT (env,role,google_sub) DO NOTHING`,
+        [envOf(req), role, req.user.sub, req.user.email, req.user.name, JSON.stringify(qs)]);
       if (ins.rowCount) await q('UPDATE careers.questions SET uses=uses+1 WHERE id=ANY($1)', [qs.map(x => x.id)]);
     }
     res.json(await publicApp(await mine(req, role)));
@@ -203,9 +208,11 @@ module.exports = function apply({ liveHosts }) {
   }));
 
   const words = s => (String(s || '').match(/\S+/g) || []).length;
+  const realDate = s => /^20\d\d-\d\d-\d\d$/.test(s) && !isNaN(new Date(s)) && new Date(s).toISOString().slice(0, 10) === s;
   function missing(a, have) {
     const R = wording.role(a.env, a.role), out = [];
     for (const f of R.fields) if (f.required && !a.details[f.key]) out.push(f.label);
+    for (const f of R.fields) if (f.type === 'date' && a.details[f.key] && !realDate(a.details[f.key])) out.push(f.label + ', as DD/MM/YYYY');
     if (a.details.mobile && a.details.mobile.replace(/\D/g, '').length < 10) out.push('A mobile number with at least 10 digits');
     if (!a.portfolio_by) out.push('How you will send your portfolio');
     if (a.portfolio_by === 'form' && a.portfolio_link && !/^https?:\/\/\S+\.\S+/i.test(a.portfolio_link)) out.push('A portfolio link that starts with https://');

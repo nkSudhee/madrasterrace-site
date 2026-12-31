@@ -20,7 +20,7 @@
     timer = setTimeout(function () { var mine = timer; call('GET', url).then(function (d) { if (mine !== timer) return; var y = window.scrollY; draw(d); window.scrollTo({ top: y, behavior: 'instant' }); }, function () { if (mine === timer) again(url, draw); }); }, 4000);
   }
   function btn(t, fn, alt, dis) { return el('button', { type: 'button', class: 'btn' + (alt ? ' alt' : ''), onclick: fn, disabled: dis }, t); }
-  function date(s) { return s ? new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+  function date(s) { return s ? new Date(s).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }) : ''; }
   var BAND = { low: 'AI: Low', medium: 'AI: Medium', high: 'AI: High', unclear: "AI: Can't tell" }, DEC = { shortlist: 'Shortlisted', hold: 'On hold', decline: 'Declined' };
   var TOLD = { shortlist: 'Shortlisted', decline: 'Not taken forward' };
   var USE = { none: 'No', language: 'Only for grammar or translation', more: 'Yes, for more than grammar or translation' };
@@ -114,7 +114,7 @@
       el('h2', {}, 'Portfolio'), el('p', {}, has('portfolio') ? el('a', { href: f('portfolio'), target: '_blank', rel: 'noopener' }, 'Open the PDF') : null, has('portfolio') && a.portfolio_link ? ' · ' : null, a.portfolio_link ? (safeLink ? el('a', { href: a.portfolio_link, target: '_blank', rel: 'noopener noreferrer' }, a.portfolio_link) : a.portfolio_link) : null, !has('portfolio') && !a.portfolio_link ? (a.portfolio_by === 'email' ? (a.portfolio_received ? 'Received by email.' : 'To come by email. Look for ' + a.ref + ' in the subject.') : 'They do not have one.') : null),
       a.portfolio_by === 'email' ? el('p', {}, el('button', { type: 'button', class: 'link', onclick: function () { call('POST', 'portfolio/' + a.id, { received: !a.portfolio_received }).then(function () { one(a.id); }).catch(fail); } }, a.portfolio_received ? 'Mark as not received' : 'Mark as received')) : null,
       a.portfolio_note ? el('p', {}, el('strong', {}, 'What they would change now: '), a.portfolio_note) : null,
-      el('h2', {}, 'Details'), el('dl', {}, [['Email (from Google)', a.email], ['Google account name', a.google_name]].concat(a.fields.map(function (x) { return [x[1], a.details[x[0]]]; })).map(function (x) { return [el('dt', {}, x[0]), el('dd', {}, x[1] || '–')]; }).flat()),
+      el('h2', {}, 'Details'), el('dl', {}, [['Email (from Google)', a.email], ['Google account name', a.google_name]].concat(a.fields.map(function (x) { var v = a.details[x[0]]; return [x[1], /^\d{4}-\d\d-\d\d$/.test(v || '') ? date(v) : v]; })).map(function (x) { return [el('dt', {}, x[0]), el('dd', {}, x[1] || '–')]; }).flat()),
       el('div', { class: 'acts', style: 'margin-top:40px' }, L.ai && R && a.run !== 'running' ? btn('Run with AI again', go, true) : null,
         btn('Delete application', function () { if (confirm('Delete this application and its files for good? This cannot be undone.')) call('DELETE', 'one/' + a.id).then(list).catch(fail); }, true)));
     if (a.run === 'running') again('one/' + a.id, drawOne);

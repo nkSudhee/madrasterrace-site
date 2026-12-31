@@ -13,6 +13,7 @@ const db = require('./db');
 const ai = require('./ai');
 const texts = require('../edit/texts');
 const wording = require('./wording');
+const chat = require('./chat');
 
 const E = process.env;
 const AUTH_URL = E.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -89,7 +90,7 @@ module.exports = function apply({ liveHosts }) {
   r.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
     // Which parts are set up, for checking the setup from outside. Yes or no only, never any values.
-    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), directors: DIRECTORS.size > 0, open: [...open] });
+    if (req.path === '/status') return res.json({ database: store ? 'connected' : !E.DATABASE_URL ? 'not set' : dbError ? 'cannot connect: ' + dbError : 'connecting', googleSignIn: GOOGLE, scoring: ai.ready(), directors: DIRECTORS.size > 0, chat: chat.state(), open: [...open] });
     if (!store || !GOOGLE) return res.status(503).type('text').send('Applications are not open yet.');
     // Changes are accepted only from our own pages
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin(req)) return res.status(403).json({ error: 'Please reload the page and try again.' });
@@ -100,9 +101,9 @@ module.exports = function apply({ liveHosts }) {
     res.set('Cache-Control', 'public, max-age=31536000, immutable').type(path.extname(req.params.f)).send(a.b);
   });
 
-  const back = to => to === 'review' ? '/apply/review' : to === 'edit' ? '/edit' : '/' + (ROLES[to] ? to : 'internship');
+  const back = (to, id) => to === 'review' ? '/apply/review' + (id ? '?open=' + id : '') : to === 'edit' ? '/edit' : '/' + (ROLES[to] ? to : 'internship');
   r.get('/login', (req, res) => {
-    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || ['review', 'edit'].includes(req.query.to) ? req.query.to : 'internship', exp: Date.now() + 600000 });
+    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || ['review', 'edit'].includes(req.query.to) ? req.query.to : 'internship', open: /^\d{1,9}$/.test(req.query.open) ? Number(req.query.open) : undefined, exp: Date.now() + 600000 });
     setCookie(req, res, 'mt_state', state, 600);
     res.redirect(AUTH_URL + '?' + new URLSearchParams({ client_id: E.GOOGLE_CLIENT_ID, redirect_uri: origin(req) + '/apply/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' }));
   });
@@ -117,7 +118,7 @@ module.exports = function apply({ liveHosts }) {
     const c = JSON.parse(Buffer.from((await t.json()).id_token.split('.')[1], 'base64url'));
     if (c.aud !== E.GOOGLE_CLIENT_ID || !c.email || c.email_verified !== true) return res.redirect(back(st.to) + '?signin=retry');
     setUser(req, res, seal({ kind: 'user', sub: c.sub, email: c.email.toLowerCase(), name: clip(c.name, 120), exp: Date.now() + 7 * DAY }), 7 * 86400);
-    res.redirect(back(st.to));
+    res.redirect(back(st.to, st.open));
   }));
   r.post('/api/logout', (req, res) => { setUser(req, res, '', 0); res.json({ ok: true }); });
 
@@ -276,7 +277,9 @@ module.exports = function apply({ liveHosts }) {
           return res.json({ alert: flagged, text: wording.only(a.env, 'alert.') });
         }
       }
-      await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), first_review=COALESCE($2, first_review) WHERE id=$1", [a.id, out && JSON.stringify(out)]);
+      const sent = await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), first_review=COALESCE($2, first_review) WHERE id=$1 AND status='draft'", [a.id, out && JSON.stringify(out)]);
+      // Not waited for: the application is in, whatever happens to the message
+      if (sent.rowCount) chat.applied({ test: a.env !== 'live', role: ROLES[role].title.replace('Application for ', ''), name: a.details.name, ref: a.ref, link: origin(req) + '/apply/review?open=' + a.id }).catch(() => {});
       res.json({ done: true, ref: a.ref });
     } finally { await q('UPDATE careers.applications SET checking_at=NULL WHERE id=$1', [a.id]); }
   }));
@@ -285,7 +288,7 @@ module.exports = function apply({ liveHosts }) {
   const director = (req, res, next) => { req.user = userOf(req); return isDirector(req.user) ? next() : res.status(req.user ? 403 : 401).json({ error: 'Only the directors can open this.' }); };
   r.get('/review', (req, res) => {
     const u = userOf(req);
-    if (!u) return res.redirect('/apply/login?to=review');
+    if (!u) return res.redirect('/apply/login?to=review' + (/^\d{1,9}$/.test(req.query.open) ? '&open=' + req.query.open : ''));
     const inner = isDirector(u) ? `<div id="review"></div><script src="${link('review.js')}" defer></script>`
       : '<main class="rv"><h1>Applications</h1><p>This page is only for the directors. You are signed in with a different account.</p><p><a class="btn" href="/apply/login?to=review">Use another account</a></p></main>';
     res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Applications | Madras Terrace</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="${link('apply.css')}"></head><body>${inner}</body></html>`);
@@ -296,7 +299,7 @@ module.exports = function apply({ liveHosts }) {
   rv.get('/list', wrap(async (req, res) => {
     const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, first_review, set_aside, told, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
       ORDER BY status='submitted' DESC, (review->>'percent')::int DESC NULLS LAST, submitted_at DESC`, [envOf(req)])).rows;
-    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
+    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), alert: await alertOn(), chat: chat.state(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
       list: rows.map(a => ({ id: a.id, ref: a.ref, role: a.role, name: a.details.name || a.email, college: a.details.college, start: a.details.start, days: a.details.days, status: a.status, decision: a.decision,
         percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : a.first_review && !a.alerted_at ? a.first_review.ai.band : null, alerted: !!a.alerted_at, aside: a.set_aside, told: a.told, run: runs.get(a.id), waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
   }));
@@ -324,6 +327,10 @@ module.exports = function apply({ liveHosts }) {
   }));
   rv.post('/portfolio/:id', wrap(async (req, res) => {
     await q('UPDATE careers.applications SET portfolio_received=$3 WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req), req.body.received === true]);
+    res.json({ ok: true });
+  }));
+  rv.post('/chat-test', wrap(async (req, res) => {
+    if (!await chat.send((envOf(req) === 'live' ? '' : 'TEST (staging): ') + 'This is a trial message from the applications page. New applications will be announced here.')) throw bad('The message did not go through: ' + chat.state() + '.', 502);
     res.json({ ok: true });
   }));
   rv.post('/alert', wrap(async (req, res) => {

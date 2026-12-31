@@ -114,7 +114,7 @@
         oninput: function () { app.answers[q.id] = box.value; tell(); touch(); },
         onpaste: function (e) { t.pasted += ((e.clipboardData || window.clipboardData).getData('text') || '').length; } });
       tell();
-      return [el('p', { class: 'dim help' }, 'Question ' + n + ' of ' + total + ': ' + form.topics[q.topic]), el('p', { class: 'prompt' }, q.text),
+      return [el('p', { class: 'dim help' }, 'Question ' + n + ' of ' + total + (q.topic === 'everyone' ? '' : ': ' + form.topics[q.topic])), el('p', { class: 'prompt' }, q.text),
         el('p', { class: 'help' }, 'About 80 to 150 words, in your own words. Simple English is fine.'), box, c];
     };
   }
@@ -206,7 +206,7 @@
     var ok, err = el('p', { class: 'err', role: 'alert' }), signed = !!S.user;
     var info = el('ul', {},
       el('li', {}, 'It takes about 30 to 45 minutes. Your answers save as you type, so you can stop and come back.'),
-      el('li', {}, 'You get five questions chosen for you, and one hand sketch to draw on paper.'),
+      el('li', {}, 'You get five questions chosen for you, ' + (form.everyone ? (form.everyone === 1 ? 'one question' : form.everyone + ' questions') + ' that we ask everyone, ' : '') + 'and one hand sketch to draw on paper.'),
       el('li', {}, 'Keep your portfolio ready. You can upload it with the form or email it to us.'),
       el('li', {}, 'Answer in your own words. You may use AI only to correct grammar or to translate, and we ask you to tell us if you did.'));
     var nodes = [el('h1', {}, form.title), el('p', {}, 'We read every application. This is your chance to show us how you think.'), info,

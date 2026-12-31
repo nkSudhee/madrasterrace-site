@@ -12,3 +12,10 @@ Static site, same URLs as the old Wix site.
 Railway builds from `Dockerfile`: it runs `build.py` and then `node server.js`.
 - Staging is the default (`STAGING` build arg defaults to `1`, and the build fails if any page lacks noindex).
 - For live, set the service variable `STAGING=0` and redeploy.
+
+## Application form
+`apply/` holds our own form for /internship, /junior-architect and /site-engineer, the directors' page (/apply/review) and the question bank.
+Until it is set up, and a role has an approved question in every topic, that role's page keeps showing its Google Form.
+Service variables: `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DIRECTOR_EMAILS` (comma separated), `ANTHROPIC_API_KEY`.
+Google sign-in needs the redirect addresses `https://new.madrasterrace.in/apply/callback` and `https://www.madrasterrace.com/apply/callback`.
+This repository is public: questions, scoring guides and applications live only in the database.

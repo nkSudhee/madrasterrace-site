@@ -1,0 +1,344 @@
+// Our own application form, the directors' review page and the question bank.
+// Nothing here is switched on until the database and Google sign-in are set up AND a role has at least one approved
+// question in every topic. Until then the page keeps showing the Google Form.
+//
+// Settings (environment variables): DATABASE_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DIRECTOR_EMAILS (comma
+// separated), ANTHROPIC_API_KEY (without it applications still arrive, only unscored).
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const { ROLES, TOPICS } = require('./roles');
+const db = require('./db');
+const ai = require('./ai');
+
+const E = process.env;
+const AUTH_URL = E.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+const TOKEN_URL = E.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
+const DIRECTORS = new Set((E.DIRECTOR_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean));
+const CONFIGURED = !!(E.DATABASE_URL && E.GOOGLE_CLIENT_ID && E.GOOGLE_CLIENT_SECRET);
+const LIMIT = { portfolio: 15 * 1024 * 1024, sketch: 8 * 1024 * 1024 };
+const DAY = 86400000;
+const bad = (msg, code = 400) => Object.assign(new Error(msg), { code, expose: true });
+const clip = (v, n) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().slice(0, n);
+const asset = f => { const b = fs.readFileSync(path.join(__dirname, 'web', f)); return { b, v: crypto.createHash('sha1').update(b).digest('hex').slice(0, 8) }; };
+const ASSETS = Object.fromEntries(['apply.css', 'apply.js', 'review.js'].map(f => [f, asset(f)]));
+const link = f => `/apply/web/${f}?v=${ASSETS[f].v}`;
+
+module.exports = function apply({ liveHosts }) {
+  const r = express.Router();
+  let store = null, open = new Set();           // open: roles that show our form
+  const q = (sql, args) => store.pool.query(sql, args);
+  const hostOf = req => (req.headers.host || '').toLowerCase();
+  const envOf = req => liveHosts.has(hostOf(req).split(':')[0]) ? 'live' : 'staging';
+  const isLocal = req => /^(localhost|127\.0\.0\.1)(:|$)/.test(hostOf(req));
+  const origin = req => (isLocal(req) ? 'http://' : 'https://') + hostOf(req);
+
+  // ---------------------------------------------------------------- start-up and housekeeping
+  async function refreshOpen() {
+    const rows = (await q("SELECT DISTINCT unnest(roles) AS role, topic FROM careers.questions WHERE status='approved'")).rows;
+    open = new Set(Object.keys(ROLES).filter(k => ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
+  }
+  async function start() {
+    try { store = await db.open(E.DATABASE_URL); await refreshOpen(); console.log('apply: ready, open for', [...open].join(', ') || 'no role yet'); tidy(); }
+    catch (e) { store = null; console.error('apply: database not ready,', e.message); setTimeout(start, 60000).unref(); }
+  }
+  // Every 6 hours: delete old applications, score any that were missed, prepare AI reference answers
+  async function tidy() {
+    try {
+      const d = await q("DELETE FROM careers.applications WHERE created_at < now() - interval '12 months' AND decision IS DISTINCT FROM 'shortlist'");
+      if (d.rowCount) console.log('apply: deleted', d.rowCount, 'applications older than 12 months');
+      if (ai.ready()) {
+        for (const x of (await q("SELECT id FROM careers.applications WHERE status='submitted' AND review IS NULL AND checks < 6 ORDER BY id LIMIT 20")).rows) await score(x.id).catch(e => console.error('apply: score', e.message));
+        for (const x of (await q("SELECT id FROM careers.questions WHERE status='approved' AND ai_answers IS NULL AND topic<>'sketch' LIMIT 60")).rows) await prepare(x.id);
+      }
+    } catch (e) { console.error('apply: tidy', e.message); }
+  }
+  async function prepare(id) {
+    if (!ai.ready()) return;
+    try {
+      const x = (await q('SELECT text FROM careers.questions WHERE id=$1', [id])).rows[0];
+      if (x) await q('UPDATE careers.questions SET ai_answers=$2 WHERE id=$1 AND text=$3', [id, JSON.stringify(await ai.reference(plain(x.text))), x.text]);
+    } catch (e) { console.error('apply: reference answers', e.message); }
+  }
+  if (CONFIGURED) { start(); setInterval(() => store && tidy(), DAY / 4).unref(); setInterval(() => store && refreshOpen().catch(() => {}), 300000).unref(); }
+
+  // ---------------------------------------------------------------- sign-in with Google
+  const sign = v => crypto.createHmac('sha256', store.secret).update(v).digest('base64url');
+  const seal = o => { const b = Buffer.from(JSON.stringify(o)).toString('base64url'); return b + '.' + sign(b); };
+  function unseal(s) {
+    const [b, m] = String(s || '').split('.');
+    if (!b || !m) return null;
+    const want = Buffer.from(sign(b)), got = Buffer.from(m);
+    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+    const o = JSON.parse(Buffer.from(b, 'base64url'));
+    return o.exp > Date.now() ? o : null;
+  }
+  const cookie = (req, n) => { const m = (req.headers.cookie || '').match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m && m[1]; };
+  const setCookie = (req, res, n, v, age) => res.append('Set-Cookie', `${n}=${v}; Path=/apply; HttpOnly; SameSite=Lax; Max-Age=${age}${isLocal(req) ? '' : '; Secure'}`);
+  const userOf = req => { const u = unseal(cookie(req, 'mt_user')); return u && u.kind === 'user' ? u : null; };
+  const isDirector = u => !!u && DIRECTORS.has(u.email);
+
+  const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  r.use((req, res, next) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+    if (!store) return res.status(503).type('text').send('Applications are not open yet.');
+    // Changes are accepted only from our own pages
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin(req)) return res.status(403).json({ error: 'Please reload the page and try again.' });
+    next();
+  });
+  r.get('/web/:f', (req, res) => {
+    const a = ASSETS[req.params.f]; if (!a) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=31536000, immutable').type(path.extname(req.params.f)).send(a.b);
+  });
+
+  const back = to => to === 'review' ? '/apply/review' : '/' + (ROLES[to] ? to : 'internship');
+  r.get('/login', (req, res) => {
+    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || req.query.to === 'review' ? req.query.to : 'internship', exp: Date.now() + 600000 });
+    setCookie(req, res, 'mt_state', state, 600);
+    res.redirect(AUTH_URL + '?' + new URLSearchParams({ client_id: E.GOOGLE_CLIENT_ID, redirect_uri: origin(req) + '/apply/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' }));
+  });
+  r.get('/callback', wrap(async (req, res) => {
+    const saved = cookie(req, 'mt_state'), st = saved === req.query.state ? unseal(saved) : null;
+    setCookie(req, res, 'mt_state', '', 0);
+    if (!st || st.kind !== 'state') return res.redirect('/internship?signin=retry');
+    if (!req.query.code) return res.redirect(back(st.to) + '?signin=retry');
+    const t = await fetch(TOKEN_URL, { method: 'POST', signal: AbortSignal.timeout(15000), body: new URLSearchParams({ code: String(req.query.code), client_id: E.GOOGLE_CLIENT_ID, client_secret: E.GOOGLE_CLIENT_SECRET, redirect_uri: origin(req) + '/apply/callback', grant_type: 'authorization_code' }) });
+    if (!t.ok) { console.error('apply: google sign-in', t.status, (await t.text()).slice(0, 200)); return res.redirect(back(st.to) + '?signin=retry'); }
+    // The token comes straight from Google over HTTPS, so its contents can be trusted without checking the signature again
+    const c = JSON.parse(Buffer.from((await t.json()).id_token.split('.')[1], 'base64url'));
+    if (c.aud !== E.GOOGLE_CLIENT_ID || !c.email || c.email_verified !== true) return res.redirect(back(st.to) + '?signin=retry');
+    setCookie(req, res, 'mt_user', seal({ kind: 'user', sub: c.sub, email: c.email.toLowerCase(), name: clip(c.name, 120), exp: Date.now() + 7 * DAY }), 7 * 86400);
+    res.redirect(back(st.to));
+  }));
+  r.post('/api/logout', (req, res) => { setCookie(req, res, 'mt_user', '', 0); res.json({ ok: true }); });
+
+  // ---------------------------------------------------------------- the candidate's form
+  const json = express.json({ limit: '200kb' });
+  const roleOf = v => { if (!ROLES[v]) throw bad('Unknown form.', 404); return v; };
+  const plain = t => t.replace(/\{\{([^}]*)\}\}/g, (_, o) => o.split('|')[0].trim());
+  // "{{8|9|10}} ft" gives each candidate one of the sizes, so a copied calculation gives the wrong total
+  const vary = t => t.replace(/\{\{([^}]*)\}\}/g, (_, o) => { const x = o.split('|'); return x[crypto.randomInt(x.length)].trim(); });
+  const candidate = (req, res, next) => { req.user = userOf(req); return req.user ? next() : res.status(401).json({ error: 'Please sign in again.' }); };
+  const mine = async (req, role) => (await q('SELECT * FROM careers.applications WHERE env=$1 AND role=$2 AND google_sub=$3', [envOf(req), role, req.user.sub])).rows[0];
+  const files = async id => (await q('SELECT kind, length(data) AS size FROM careers.files WHERE application_id=$1', [id])).rows;
+  const publicApp = async a => a && { ref: a.ref, status: a.status, details: a.details, questions: a.questions, answers: a.answers, typing: a.typing, situations: a.situations,
+    portfolioBy: a.portfolio_by, portfolioLink: a.portfolio_link, portfolioNote: a.portfolio_note, aiUse: a.ai_use, aiNote: a.ai_note, alerted: !!a.alerted_at, files: await files(a.id) };
+  const form = role => { const { title, portfolio, fields, situations } = ROLES[role]; return { role, title, portfolio, fields, situations: situations || [], topics: TOPICS }; };
+
+  r.get('/api/state', wrap(async (req, res) => {
+    const role = roleOf(req.query.role); req.user = userOf(req);
+    const a = req.user && await mine(req, role);
+    res.json({ user: req.user && { email: req.user.email, name: req.user.name }, form: form(role), app: a ? await publicApp(a) : null, open: open.has(role) });
+  }));
+
+  async function draw(role) {
+    const out = [];
+    for (const t of [...ROLES[role].topics, 'sketch']) {
+      // Random, leaning towards the questions used least
+      const x = (await q("SELECT id, topic, text FROM careers.questions WHERE status='approved' AND $1=ANY(roles) AND topic=$2 ORDER BY uses + random()*2 LIMIT 1", [role, t])).rows[0];
+      if (x) out.push({ id: x.id, topic: x.topic, text: vary(x.text) });
+      else if (t !== 'sketch') throw bad('Applications are closed at the moment.', 503);
+    }
+    return out;
+  }
+  r.post('/api/start', json, candidate, wrap(async (req, res) => {
+    const role = roleOf(req.body.role);
+    if (!open.has(role)) throw bad('Applications are closed at the moment.', 503);
+    if (req.body.consent !== true) throw bad('Please tick the box to agree before you start.');
+    if (!await mine(req, role)) {
+      const qs = await draw(role), ref = 'MT-' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+      const ins = await q('INSERT INTO careers.applications (ref,env,role,google_sub,email,google_name,questions) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (env,role,google_sub) DO NOTHING',
+        [ref, envOf(req), role, req.user.sub, req.user.email, req.user.name, JSON.stringify(qs)]);
+      if (ins.rowCount) await q('UPDATE careers.questions SET uses=uses+1 WHERE id=ANY($1)', [qs.map(x => x.id)]);
+    }
+    res.json(await publicApp(await mine(req, role)));
+  }));
+
+  async function draft(req, role) {
+    const a = await mine(req, role);
+    if (!a) throw bad('Please start the application first.');
+    if (a.status !== 'draft') throw bad('This application has already been submitted.', 409);
+    if (a.checking_at && Date.now() - a.checking_at < 180000) throw bad('Your answers are being checked. Please wait a moment.', 409);
+    return a;
+  }
+  r.put('/api/save', json, candidate, wrap(async (req, res) => {
+    const b = req.body, role = roleOf(b.role), a = await draft(req, role), R = ROLES[role];
+    const pick = (src, keys, n) => Object.fromEntries(keys.map(k => [k, clip((src || {})[k], n)]));
+    const typing = Object.fromEntries(a.questions.map(x => { const t = (b.typing || {})[x.id] || {}, num = v => Math.max(0, Math.min(1e6, Math.round(Number(v) || 0))); return [x.id, { pasted: num(t.pasted), seconds: num(t.seconds) }]; }));
+    const sit = Object.fromEntries((R.situations || []).map((_, i) => [i, clip((b.situations || {})[i], 300)]));
+    const linkUrl = clip(b.portfolioLink, 500);
+    await q(`UPDATE careers.applications SET details=$2, answers=$3, typing=$4, situations=$5, portfolio_link=$6, portfolio_note=$7, ai_use=$8, ai_note=$9, portfolio_by=$10 WHERE id=$1 AND status='draft'`,
+      [a.id, JSON.stringify(pick(b.details, R.fields.map(f => f.key), 1500)), JSON.stringify(pick(b.answers, a.questions.map(x => String(x.id)), 4000)), JSON.stringify(typing), JSON.stringify(sit),
+        linkUrl, clip(b.portfolioNote, 2000), ['none', 'language', 'more'].includes(b.aiUse) ? b.aiUse : null, clip(b.aiNote, 600),
+        ['form', 'email', ...(R.portfolio === 'optional' ? ['none'] : [])].includes(b.portfolioBy) ? b.portfolioBy : null]);
+    res.json({ ok: true });
+  }));
+
+  const KINDS = {
+    portfolio: b => b.subarray(0, 5).toString() === '%PDF-' ? 'application/pdf' : null,
+    sketch: b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) ? 'image/png' : null,
+  };
+  // The sign-in is checked before the upload is read
+  r.put('/api/file/:kind', candidate, express.raw({ type: () => true, limit: LIMIT.portfolio }), wrap(async (req, res) => {
+    const kind = req.params.kind, a = await draft(req, roleOf(req.query.role));
+    if (!Object.hasOwn(KINDS, kind)) throw bad('Unknown file.');
+    const b = req.body, mime = Buffer.isBuffer(b) && KINDS[kind](b);
+    if (!mime) throw bad(kind === 'portfolio' ? 'Please choose a PDF file.' : 'Please choose a photo (JPG or PNG).');
+    if (b.length > LIMIT[kind]) throw bad('That file is too large.', 413);
+    await q('INSERT INTO careers.files (application_id,kind,mime,data) VALUES ($1,$2,$3,$4) ON CONFLICT (application_id,kind) DO UPDATE SET mime=$3, data=$4, created_at=now()', [a.id, kind, mime, b]);
+    res.json({ files: await files(a.id) });
+  }));
+
+  const words = s => (String(s || '').match(/\S+/g) || []).length;
+  function missing(a, have) {
+    const R = ROLES[a.role], out = [];
+    for (const f of R.fields) if (f.required && !a.details[f.key]) out.push(f.label);
+    if (a.details.mobile && a.details.mobile.replace(/\D/g, '').length < 10) out.push('A mobile number with at least 10 digits');
+    if (!a.portfolio_by) out.push('How you will send your portfolio');
+    if (a.portfolio_by === 'form' && a.portfolio_link && !/^https?:\/\/\S+\.\S+/i.test(a.portfolio_link)) out.push('A portfolio link that starts with https://');
+    if (a.portfolio_by === 'form' && !have.includes('portfolio') && !a.portfolio_link) out.push('Your portfolio, as a PDF or a link');
+    a.questions.forEach((x, i) => {
+      if (x.topic === 'sketch') { if (!have.includes('sketch')) out.push('A photo of your hand sketch'); }
+      else if (words(a.answers[x.id]) < 20) out.push(`Question ${i + 1}: at least 20 words`);
+    });
+    (R.situations || []).forEach((_, i) => { if (!a.situations[i]) out.push(`Site situation ${i + 1}`); });
+    if (!a.ai_use) out.push('Whether you used AI');
+    return out;
+  }
+
+  // Runs the check and returns the review. Facts we can count ourselves are added to what Claude suggests.
+  async function review(a) {
+    await q('UPDATE careers.applications SET checks=checks+1 WHERE id=$1', [a.id]);
+    const bank = (await q('SELECT id, guide, ai_answers FROM careers.questions WHERE id=ANY($1)', [a.questions.map(x => x.id)])).rows;
+    const questions = a.questions.map(x => ({ guide: '', ...bank.find(y => y.id === x.id), ...x }));
+    const sk = (await q("SELECT mime, data FROM careers.files WHERE application_id=$1 AND kind='sketch'", [a.id])).rows[0];
+    const out = await ai.assess({ questions, answers: a.answers, typing: a.typing, aiUse: a.ai_use, aiNote: a.ai_note, sketch: sk });
+    out.similar = [];
+    const others = (await q("SELECT ref, answers FROM careers.applications WHERE id<>$1 AND env=$2 AND status='submitted' AND answers ?| $3", [a.id, a.env, a.questions.map(x => String(x.id))])).rows;
+    a.questions.forEach((x, i) => { for (const o of others) if (o.answers[x.id] && ai.overlap(a.answers[x.id] || '', o.answers[x.id]) > 0.25) out.similar.push({ question: i + 1, ref: o.ref }); });
+    return out;
+  }
+  async function score(id) {
+    const a = (await q('SELECT * FROM careers.applications WHERE id=$1', [id])).rows[0];
+    if (!a) return;
+    const out = await review(a);
+    await q('UPDATE careers.applications SET review=$2 WHERE id=$1', [id, JSON.stringify(out)]);
+  }
+
+  r.post('/api/submit', json, candidate, wrap(async (req, res) => {
+    const role = roleOf(req.body.role), a = await draft(req, role);
+    const gaps = missing(a, (await files(a.id)).map(f => f.kind));
+    if (gaps.length) return res.status(422).json({ error: 'Some parts are still missing.', missing: gaps });
+    const lock = await q("UPDATE careers.applications SET checking_at=now() WHERE id=$1 AND status='draft' AND (checking_at IS NULL OR checking_at < now() - interval '3 minutes') RETURNING id", [a.id]);
+    if (!lock.rowCount) throw bad('Your answers are being checked. Please wait a moment.', 409);
+    try {
+      let out = null;
+      // After the alert, a second submit is accepted as it is. It is scored in the background, so nobody waits twice.
+      if (!a.alerted_at && ai.ready()) {
+        try { out = await review(a); } catch (e) { console.error('apply: check failed, accepting the application', e.message); }
+        const flagged = out && out.ai.band === 'high' ? out.ai.questions.filter(n => a.questions[n - 1].topic !== 'sketch') : [];
+        if (flagged.length) {
+          await q('UPDATE careers.applications SET alerted_at=now(), first_answers=answers, first_review=$2 WHERE id=$1', [a.id, JSON.stringify(out)]);
+          return res.json({ alert: flagged });
+        }
+      }
+      await q("UPDATE careers.applications SET status='submitted', submitted_at=now(), review=$2 WHERE id=$1", [a.id, out && JSON.stringify(out)]);
+      if (!out && ai.ready()) setImmediate(() => score(a.id).catch(e => console.error('apply: score', e.message)));
+      res.json({ done: true, ref: a.ref });
+    } finally { await q('UPDATE careers.applications SET checking_at=NULL WHERE id=$1', [a.id]); }
+  }));
+
+  // ---------------------------------------------------------------- directors: review page and question bank
+  const director = (req, res, next) => { req.user = userOf(req); return isDirector(req.user) ? next() : res.status(req.user ? 403 : 401).json({ error: 'Only the directors can open this.' }); };
+  r.get('/review', (req, res) => {
+    const u = userOf(req);
+    if (!u) return res.redirect('/apply/login?to=review');
+    const inner = isDirector(u) ? `<div id="review"></div><script src="${link('review.js')}" defer></script>`
+      : '<main class="rv"><h1>Applications</h1><p>This page is only for the directors. You are signed in with a different account.</p><p><a class="btn" href="/apply/login?to=review">Use another account</a></p></main>';
+    res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Applications | Madras Terrace</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="${link('apply.css')}"></head><body>${inner}</body></html>`);
+  });
+  const rv = express.Router(); r.use('/api/review', json, director, rv);
+  const intId = v => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 2147483647) throw bad('Not found.', 404); return n; };
+
+  rv.get('/list', wrap(async (req, res) => {
+    const rows = (await q(`SELECT id, ref, role, email, details, status, decision, portfolio_by, portfolio_received, review, alerted_at, submitted_at, created_at FROM careers.applications WHERE env=$1
+      ORDER BY status='submitted' DESC, (review->>'percent')::int DESC NULLS LAST, submitted_at DESC`, [envOf(req)])).rows;
+    res.json({ user: req.user.email, env: envOf(req), ai: ai.ready(), open: [...open], roles: Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, { title: v.title, topics: v.topics }])), topics: TOPICS,
+      list: rows.map(a => ({ id: a.id, ref: a.ref, role: a.role, name: a.details.name || a.email, college: a.details.college, start: a.details.start, days: a.details.days, status: a.status, decision: a.decision,
+        percent: a.review ? a.review.percent : null, band: a.review ? a.review.ai.band : null, alerted: !!a.alerted_at, waiting: a.portfolio_by === 'email' && !a.portfolio_received, at: a.submitted_at || a.created_at })) });
+  }));
+  rv.get('/one/:id', wrap(async (req, res) => {
+    const a = (await q('SELECT * FROM careers.applications WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req)])).rows[0];
+    if (!a) throw bad('Not found.', 404);
+    const { google_sub, checking_at, ...rest } = a;
+    res.json({ ...rest, files: await files(a.id), fields: ROLES[a.role].fields.map(f => [f.key, f.label]), situationList: (ROLES[a.role].situations || []).map(s => s[0]) });
+  }));
+  rv.get('/file/:id/:kind', wrap(async (req, res) => {
+    const f = (await q('SELECT f.mime, f.data, a.ref FROM careers.files f JOIN careers.applications a ON a.id=f.application_id WHERE a.id=$1 AND a.env=$2 AND f.kind=$3', [intId(req.params.id), envOf(req), req.params.kind])).rows[0];
+    if (!f) throw bad('Not found.', 404);
+    res.set('Content-Disposition', `inline; filename="${f.ref}-${req.params.kind === 'sketch' ? 'sketch' : 'portfolio'}.${{ 'application/pdf': 'pdf', 'image/png': 'png' }[f.mime] || 'jpg'}"`).type(f.mime).send(f.data);
+  }));
+  rv.post('/decision/:id', wrap(async (req, res) => {
+    const d = req.body.decision; if (![null, 'shortlist', 'hold', 'decline'].includes(d)) throw bad('Unknown decision.');
+    await q('UPDATE careers.applications SET decision=$3, decided_by=$4, decided_at=now() WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req), d, req.user.email]);
+    res.json({ ok: true });
+  }));
+  rv.post('/portfolio/:id', wrap(async (req, res) => {
+    await q('UPDATE careers.applications SET portfolio_received=$3 WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req), req.body.received === true]);
+    res.json({ ok: true });
+  }));
+  rv.post('/score/:id', wrap(async (req, res) => {
+    if (!ai.ready()) throw bad('Scoring is not set up yet.', 503);
+    const a = (await q("SELECT id FROM careers.applications WHERE id=$1 AND env=$2 AND status='submitted'", [intId(req.params.id), envOf(req)])).rows[0];
+    if (!a) throw bad('Not found.', 404);
+    try { await score(a.id); } catch (e) { console.error('apply: score', e.message); throw bad('Scoring did not work this time. Please try again in a few minutes.', 502); }
+    res.json({ ok: true });
+  }));
+  rv.delete('/one/:id', wrap(async (req, res) => { await q('DELETE FROM careers.applications WHERE id=$1 AND env=$2', [intId(req.params.id), envOf(req)]); res.json({ ok: true }); }));
+
+  const cleanQ = b => {
+    const roles = (Array.isArray(b.roles) ? b.roles : []).filter(x => ROLES[x]), topic = String(b.topic), textQ = clip(b.text, 1500);
+    if (!roles.length || !Object.hasOwn(TOPICS, topic) || textQ.length < 10) throw bad('Each question needs a role, a topic and its text.');
+    if (topic !== 'sketch' && roles.some(x => !ROLES[x].topics.includes(topic))) throw bad(`"${TOPICS[topic]}" is not a topic for that role.`);
+    return [roles, topic, textQ, clip(b.guide, 3000)];
+  };
+  rv.get('/questions', wrap(async (req, res) => res.json({ questions: (await q('SELECT id, roles, topic, text, guide, status, uses FROM careers.questions ORDER BY topic, id')).rows })));
+  // New questions always arrive as drafts. Only a director's Approve puts them in front of candidates.
+  rv.post('/questions', wrap(async (req, res) => {
+    const list = (Array.isArray(req.body.questions) ? req.body.questions : [req.body]).slice(0, 200).map(cleanQ);
+    let added = 0;
+    for (const x of list) added += (await q('INSERT INTO careers.questions (roles,topic,text,guide,updated_by) SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS (SELECT 1 FROM careers.questions WHERE text=$3)', [...x, req.user.email])).rowCount;
+    res.json({ added, skipped: list.length - added });
+  }));
+  rv.put('/questions/:id', wrap(async (req, res) => {
+    const id = intId(req.params.id), x = cleanQ(req.body);
+    await q('UPDATE careers.questions SET ai_answers=CASE WHEN text=$4 THEN ai_answers END, roles=$2, topic=$3, text=$4, guide=$5, updated_by=$6, updated_at=now() WHERE id=$1', [id, ...x, req.user.email]);
+    await refreshOpen(); res.json({ ok: true, open: [...open] }); prepare(id);
+  }));
+  rv.post('/questions/:id/status', wrap(async (req, res) => {
+    const s = req.body.status, id = intId(req.params.id); if (!['draft', 'approved', 'retired'].includes(s)) throw bad('Unknown status.');
+    await q('UPDATE careers.questions SET status=$2, updated_by=$3, updated_at=now() WHERE id=$1', [id, s, req.user.email]);
+    await refreshOpen(); res.json({ ok: true, open: [...open] });
+    if (s === 'approved') prepare(id);
+  }));
+
+  r.use((req, res) => res.status(404).json({ error: 'Not found.' }));
+  r.use((e, req, res, next) => {
+    if (res.headersSent) return next(e);
+    if (e.type === 'entity.too.large') return res.status(413).json({ error: 'That file is too large. Please keep it under 15 MB, or give a link.' });
+    if (!e.expose) console.error('apply:', e.message);
+    res.status(e.expose ? e.code || e.status || 400 : 500).json({ error: e.code && e.expose ? e.message : 'Something went wrong. Please try again.' });
+  });
+
+  // Swaps the Google Form in the built page for ours, once it is open for that role
+  function page(req, file) {
+    const m = path.basename(path.dirname(file)), role = Object.hasOwn(ROLES, m) && m;
+    if (!role || !store || !open.has(role)) return null;
+    const html = fs.readFileSync(file, 'utf8');
+    const out = html.replace(/<iframe class="gform"[\s\S]*?<\/iframe>/, () => `<div id="apply" class="ap" data-role="${role}"><noscript><p>Please turn on JavaScript in your browser to apply.</p></noscript><p class="ap-load">Loading…</p></div><script src="${link('apply.js')}" defer></script>`)
+      .replace('</head>', () => `<link rel="stylesheet" href="${link('apply.css')}">\n</head>`);
+    return out === html ? null : out;
+  }
+  return { router: r, page };
+};

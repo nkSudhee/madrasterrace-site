@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { ROLES, TOPICS } = require('./roles');
+const { ROLES, TOPICS, SHARED } = require('./roles');
 const db = require('./db');
 const ai = require('./ai');
 
@@ -27,7 +27,7 @@ const link = f => `/apply/web/${f}?v=${ASSETS[f].v}`;
 
 module.exports = function apply({ liveHosts }) {
   const r = express.Router();
-  let store = null, dbError = '', open = new Set();           // open: roles that show our form
+  let store = null, dbError = '', open = new Set(), everyone = {};         // open: roles that show our form
   const q = (sql, args) => store.pool.query(sql, args);
   const hostOf = req => (req.headers.host || '').toLowerCase();
   const envOf = req => liveHosts.has(hostOf(req).split(':')[0]) ? 'live' : 'staging';
@@ -36,8 +36,9 @@ module.exports = function apply({ liveHosts }) {
 
   // ---------------------------------------------------------------- start-up and housekeeping
   async function refreshOpen() {
-    const rows = (await q("SELECT DISTINCT r AS role, COALESCE(role_topics->>r, topic) AS topic FROM careers.questions, unnest(roles) AS r WHERE status='approved'")).rows;
+    const rows = (await q("SELECT r AS role, COALESCE(role_topics->>r, topic) AS topic, count(*)::int AS n FROM careers.questions, unnest(roles) AS r WHERE status='approved' GROUP BY 1, 2")).rows;
     open = new Set(Object.keys(ROLES).filter(k => GOOGLE && ROLES[k].topics.every(t => rows.some(x => x.role === k && x.topic === t))));
+    everyone = Object.fromEntries(rows.filter(x => x.topic === 'everyone').map(x => [x.role, x.n]));
   }
   async function start() {
     try { store = await db.open(E.DATABASE_URL); await refreshOpen(); console.log('apply: ready, open for', [...open].join(', ') || 'no role yet'); tidy(); }
@@ -126,7 +127,7 @@ module.exports = function apply({ liveHosts }) {
   const files = async id => (await q('SELECT kind, length(data) AS size FROM careers.files WHERE application_id=$1', [id])).rows;
   const publicApp = async a => a && { ref: a.ref, status: a.status, details: a.details, questions: a.questions, answers: a.answers, typing: a.typing, situations: a.situations,
     portfolioBy: a.portfolio_by, portfolioLink: a.portfolio_link, portfolioNote: a.portfolio_note, aiUse: a.ai_use, aiNote: a.ai_note, alerted: !!a.alerted_at, files: await files(a.id) };
-  const form = role => { const { title, portfolio, fields, situations } = ROLES[role]; return { role, title, portfolio, fields, situations: situations || [], topics: TOPICS }; };
+  const form = role => { const { title, portfolio, fields, situations } = ROLES[role]; return { role, title, portfolio, fields, situations: situations || [], topics: TOPICS, everyone: everyone[role] || 0 }; };
 
   r.get('/api/state', wrap(async (req, res) => {
     const role = roleOf(req.query.role); req.user = userOf(req);
@@ -136,7 +137,11 @@ module.exports = function apply({ liveHosts }) {
 
   async function draw(role) {
     const out = [];
-    for (const t of [...ROLES[role].topics, 'sketch']) {
+    for (const t of [...ROLES[role].topics, ...SHARED]) {
+      if (t === 'everyone') {
+        for (const x of (await q("SELECT id, text FROM careers.questions WHERE status='approved' AND $1=ANY(roles) AND topic='everyone' ORDER BY id", [role])).rows) out.push({ id: x.id, topic: t, text: vary(x.text) });
+        continue;
+      }
       // Random, leaning towards the questions used least
       const x = (await q("SELECT id, text FROM careers.questions WHERE status='approved' AND $1=ANY(roles) AND COALESCE(role_topics->>$1, topic)=$2 ORDER BY uses + random()*2 LIMIT 1", [role, t])).rows[0];
       if (x) out.push({ id: x.id, topic: t, text: vary(x.text) });
@@ -304,7 +309,7 @@ module.exports = function apply({ liveHosts }) {
     if (!roles.length || !Object.hasOwn(TOPICS, topic) || textQ.length < 10) throw bad('Each question needs a role, a topic and its text.');
     // Roles have different topics, so a shared question may count under another topic for some of them
     const roleTopics = {};
-    if (topic !== 'sketch') for (const x of roles.filter(x => !ROLES[x].topics.includes(topic))) {
+    if (!SHARED.includes(topic)) for (const x of roles.filter(x => !ROLES[x].topics.includes(topic))) {
       const t = (b.roleTopics || {})[x], name = ROLES[x].title.replace('Application for ', '');
       if (!ROLES[x].topics.includes(t)) throw bad(`${name} has no "${TOPICS[topic]}" topic. Please choose which ${name} topic this question belongs under.`);
       roleTopics[x] = t;

@@ -87,11 +87,12 @@
     var roles = Object.keys(L.roles), t = el('textarea', { value: q.text || '', 'aria-label': 'Question' }), g = el('textarea', { value: q.guide || '', 'aria-label': 'Scoring guide' }),
       topic = pick(Object.keys(L.topics).map(function (k) { return [k, L.topics[k]]; }), q.topic || L.roles[qrole].topics[0], ask, 'Topic'), where = {}, more = el('div'), boxes = roles.map(function (r) { return el('input', { type: 'checkbox', value: r, onchange: ask, checked: (q.roles || [qrole]).indexOf(r) >= 0 }); });
     // A ticked role without this topic: ask which of its own topics the question belongs under
-    function ask() {
+    function ask(v) {
+      if (v === 'everyone') boxes.forEach(function (b) { b.checked = true; });
       more.textContent = '';
       boxes.forEach(function (b) {
         var r = b.value, T = L.roles[r].topics;
-        if (!b.checked || topic.value === 'sketch' || T.indexOf(topic.value) >= 0) return;
+        if (!b.checked || topic.value === 'sketch' || topic.value === 'everyone' || T.indexOf(topic.value) >= 0) return;
         if (!where[r]) where[r] = (q.roleTopics || {})[r] || '';
         more.append(el('p', {}, roleName(r) + ' has no "' + L.topics[topic.value] + '" topic. Where does this question belong for ' + roleName(r) + '?'),
           el('p', {}, pick([['', 'Choose a topic']].concat(T.map(function (t) { return [t, L.topics[t]]; })), where[r], function (v) { where[r] = v; }, 'Topic for ' + roleName(r))));
@@ -103,13 +104,13 @@
       el('div', { class: 'acts' }, btn('Save', function () { call(q.id ? 'PUT' : 'POST', 'questions' + (q.id ? '/' + q.id : ''), { text: t.value, guide: g.value, topic: topic.value, roleTopics: where, roles: boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }) }).then(bank).catch(fail); }), btn('Cancel', done, true)));
   }
   function drawBank(all) {
-    var topics = L.roles[qrole].topics.concat('sketch'), rows = all.filter(function (q) { return q.status === qfilter && q.roles.indexOf(qrole) >= 0; }), add = el('div');
+    var topics = L.roles[qrole].topics.concat('everyone', 'sketch'), rows = all.filter(function (q) { return q.status === qfilter && q.roles.indexOf(qrole) >= 0; }), add = el('div');
     function set(q, s) { return function () { call('POST', 'questions/' + q.id + '/status', { status: s }).then(function (r) { L.open = r.open; bank(); }).catch(fail); }; }
     var file = el('input', { type: 'file', accept: '.json,application/json', hidden: '', onchange: function () {
       if (file.files[0]) file.files[0].text().then(function (t) { return call('POST', 'questions', { questions: JSON.parse(t) }); }).then(function (r) { alert(r.added + ' questions added as drafts' + (r.skipped ? ', ' + r.skipped + ' were already there' : '') + '.'); qfilter = 'draft'; bank(); }).catch(function (e) { fail(e instanceof SyntaxError ? new Error('That is not a question file.') : e); });
     } });
     var n = function (t) { return all.filter(function (q) { return q.status === 'approved' && topicFor(q, qrole) === t && q.roles.indexOf(qrole) >= 0; }).length; };
-    show(bar('q'), el('h1', {}, 'Question bank'), el('p', {}, 'Each candidate gets one approved question from each topic. Nothing reaches a candidate until you approve it.'),
+    show(bar('q'), el('h1', {}, 'Question bank'), el('p', {}, 'Each candidate gets one approved question from each topic, and every approved question under "Ask every candidate". Nothing reaches a candidate until you approve it.'),
       el('div', { class: 'bar' }, pick(Object.keys(L.roles).map(function (r) { return [r, roleName(r)]; }), qrole, function (v) { qrole = v; bank(); }, 'Role'), pick([['draft', 'Waiting for approval'], ['approved', 'Approved'], ['retired', 'Retired']], qfilter, function (v) { qfilter = v; drawBank(all); }, 'Status'),
         el('button', { type: 'button', class: 'link', onclick: function () { add.textContent = ''; add.append(editor({}, function () { add.textContent = ''; })); } }, 'Add a question'), el('button', { type: 'button', class: 'link', onclick: function () { file.click(); } }, 'Import a file'), file),
       el('p', { class: 'dim' }, 'Approved for ' + roleName(qrole) + ': ' + topics.map(function (t) { return L.topics[t] + ' ' + n(t); }).join(', ') + '.'), add,

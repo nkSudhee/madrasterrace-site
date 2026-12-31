@@ -16,8 +16,10 @@ const WORK = [
 const TOPICS = {
   design: 'Design thinking', climate: 'Climate and sustainability', construction: 'Construction',
   experience: 'Own experience', look: 'Look closely', costing: 'Costing', quantity: 'Quantities',
-  sitework: 'Site work', quality: 'Quality and safety', sketch: 'Hand sketch',
+  sitework: 'Site work', quality: 'Quality and safety', everyone: 'Ask every candidate', sketch: 'Hand sketch',
 };
+// Topics any role can use: 'everyone' questions are all asked, after the five drawn ones; one 'sketch' is drawn
+const SHARED = ['everyone', 'sketch'];
 
 // portfolio: 'required' (with the form or by email, the candidate chooses) | 'optional' (may also say they have none)
 const ROLES = {
@@ -56,4 +58,4 @@ const ROLES = {
     ],
   },
 };
-module.exports = { ROLES, TOPICS };
+module.exports = { ROLES, TOPICS, SHARED };

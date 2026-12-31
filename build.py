@@ -32,11 +32,16 @@ LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), 
          "skylit-interior": (2000, 1360), "courtyard-house": (1088, 1300),
          "beams-and-swing": (1070, 1290), "ceiling-beams": (1050, 450)}  # courtyard-house, beams-and-swing, ceiling-beams: 480 and 800 only, so ask for w <= 800
 LOCAL_WIDTHS = (480, 800, 1200)
+LOCAL["brick-house"] = (1572, 816)
+LOCAL_EXTRA = {"brick-house": (1570,)}  # extra sizes for photos shown across the full page
+
+def local_widths(i):
+    return LOCAL_WIDTHS + LOCAL_EXTRA.get(i[6:], ())
 
 def img(i, w=900, square=False):
     """Photo URL at width w. i is a Wix media id (e.g. 02ac2d_xxx~mv2.jpg) or local:<name>."""
     if i.startswith("local:"):
-        x = next((x for x in LOCAL_WIDTHS if x >= w), LOCAL_WIDTHS[-1])
+        x = next((x for x in local_widths(i) if x >= w), local_widths(i)[-1])
         return f"/img/{i[6:]}-{x}.jpg"
     USED_IMAGES.add(i)
     if CLOUDINARY_CLOUD:
@@ -62,8 +67,8 @@ def pic(i, w, alt="", sizes="100vw", lazy=True, cls=""):
     (when known) so the page doesn't jump while photos load."""
     steps = sorted({x for x in (360, 540, 720, 960, 1200, 1600) if x < w} | {w})
     if i.startswith("local:"):
-        top = next((x for x in LOCAL_WIDTHS if x >= w), LOCAL_WIDTHS[-1])
-        steps = [x for x in LOCAL_WIDTHS if x <= top]
+        top = next((x for x in local_widths(i) if x >= w), local_widths(i)[-1])
+        steps = [x for x in local_widths(i) if x <= top]
     srcset = ", ".join(f"{img(i, x)} {x}w" for x in steps)
     wh = ""
     d = dims(i)
@@ -355,7 +360,7 @@ def page_story():
     beams = "local:beams-and-swing"
     court = "local:courtyard-house"
     skylit = "local:skylit-interior"
-    last = "a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg"
+    last = "local:brick-house"  # before: a27d24_23e794bdcf4b4193844dffc7985fb6e8~mv2.jpeg (Mandaveli house, object-position 50% 12%)
     body = f"""<article class="story">
 <div class="leaf leaf-top" aria-hidden="true"></div><div class="leaf leaf-side" aria-hidden="true"></div><div class="leaf leaf-right" aria-hidden="true"></div>
 <div class="col">
@@ -378,7 +383,7 @@ def page_story():
 <p>We value simplicity over excess, functionality over ornamentation and timelessness over passing trends. Our aim is to create spaces that feel comfortable, breathe naturally and become more meaningful with time.</p>
 <p>Architecture, for us, is a continuous exploration of the relationship between people, buildings and the environment. It is about bringing together traditional wisdom and contemporary thinking to create a built environment that is responsible, beautiful and enduring.</p>
 </div>
-<figure class="full">{pic(last, 1600, "House in Mandaveli, Chennai by Madras Terrace, with timber cladding and windows, shaded by a large tree", "100vw")}</figure>
+<figure class="full">{pic(last, 1600, "Brick house by Madras Terrace with round openings and a tiled entrance roof, set among coconut palms", "100vw")}</figure>
 <div class="close">
 <p class="who">Madras Terrace Architects</p>
 <p class="motto">Rooted in tradition. Designed for tomorrow.</p>
@@ -386,7 +391,7 @@ def page_story():
 </article>"""
     write("/our-story", layout("/our-story", "Our Story | Madras Terrace Architects, Chennai",
           "The story of Madras Terrace Architects, Chennai: climate-responsive, sustainable design rooted in traditional South Indian architecture and made for modern living.",
-          body, og_image=img(last, 1200), body_cls="storybook"))
+          body, og_image=abs_url(img(last, 1200)), body_cls="storybook"))
 
 def page_philosophy():
     items = [
@@ -780,7 +785,7 @@ th{background:#efe8d9}
 .story .court{margin:56px 0;max-width:500px}
 .story .inside{margin:56px 0}
 .story .full{margin-top:80px}
-.story .full img{aspect-ratio:2/1;object-position:50% 12%}
+.story .full img{aspect-ratio:1572/816}
 .story .close{text-align:center;padding:64px 20px 56px}
 .story .who{margin:0 0 12px;color:#333}
 .storybook .top nav a[aria-current]{color:#5f5f5f}
@@ -825,7 +830,7 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .story .beside{display:block;padding:0 20px;margin-bottom:0}
  .story .beside figure{width:70%;margin:10px 0 40px}
  .story .court,.story .inside{margin:40px 0}.story .full{margin-top:50px}
- .story .full img{aspect-ratio:8/5;object-position:50% 0}
+ .story .full img{aspect-ratio:8/5;object-position:32% 50%}
  .hero{grid-template-columns:1fr;gap:24px;padding-top:14px}
  .hero-photo{margin:0 -20px}
  .hero-photo img{aspect-ratio:4/5;object-fit:cover;object-position:50% 45%}}

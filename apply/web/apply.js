@@ -229,7 +229,7 @@
     var info = el('ul', {}, P('li', {}, 'intro.time'),
       form.everyone ? P('li', {}, 'intro.questionsMore', { 'number of questions': function () { return form.everyone === 1 ? 'one question' : form.everyone + ' questions'; } }) : P('li', {}, 'intro.questions'),
       P('li', {}, 'intro.portfolio'), P('li', {}, 'intro.ownwords'));
-    var nodes = [P('h1', {}, role + '.title'), P('p', {}, 'intro.lead'), info, P('h2', {}, 'intro.infoTitle'), P('p', {}, 'intro.info'), P('p', {}, 'intro.delete')];
+    var nodes = [P('h1', {}, role + '.title'), P('p', {}, 'intro.lead'), info, P('h2', {}, 'intro.infoTitle'), P('p', {}, 'intro.info'), P('p', {}, 'intro.delete'), P('p', {}, 'intro.ai')];
     if (/signin=retry/.test(location.search)) nodes.push(el('p', { class: 'err' }, 'The sign-in did not finish. Please try again. If you opened this page inside Instagram or another app, open it in Chrome or Safari.'));
     if (!signed || EDIT) nodes.push(el('p', {}, el(EDIT ? 'span' : 'a', { class: 'btn', href: EDIT ? null : '/apply/login?role=' + role + '&to=' + role }, T('intro.signin'))), P('p', { class: 'help' }, 'intro.signinWhy'));
     if (signed) {

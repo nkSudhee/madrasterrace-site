@@ -2,12 +2,12 @@
 """Builds the static Madras Terrace site into ./public from ./content.
 Same URLs as the old Wix site. Run: python3 build.py
 """
-import html, os, re, shutil, datetime, json
+import html, os, re, shutil, datetime, json, urllib.parse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("OUT_DIR") or os.path.join(ROOT, "public")
 SITE = "https://www.madrasterrace.com"
-YEAR = datetime.date.today().year
+YEAR = max(2027, datetime.date.today().year)  # footer; 2027 set a day early (Sudhee, 2026-12-31)
 STAGING = os.environ.get("STAGING") == "1"  # noindex copy for review
 WIX = "https://static.wixstatic.com/media/"
 # Photos: copied once from Wix into Cloudinary (scripts/cloudinary_sync.py), then served from there.
@@ -224,6 +224,11 @@ def excerpt(p, n=170):
 NAV = [("Home", "/"), ("Our Story", "/our-story"), ("Philosophy", "/philosophy"), ("Explore", "/explore"),
        ("Offerings", "/offerings"), ("Internship", "/internship"), ("Contact Us", "/contact-us")]
 
+# The Chat button on every page but the application forms (Sudhee, 2026-12-31): opens WhatsApp with the office number.
+# On staging only, until Sudhee says it can go live: then drop the STAGING check in layout()
+CHAT_URL = "https://wa.me/917200090909?text=" + urllib.parse.quote("Hello Madras Terrace, I found you on your website. ")
+CHAT = f'''<a class="chat" href="{CHAT_URL}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8.3 10.4h7.4M8.3 13.6h4.8"/></svg><b>Chat<span> on WhatsApp</span></b></a>'''
+
 CSS_VER = None  # set in main(): changes whenever the CSS changes, so browsers fetch the new file
 
 def layout(path, title, desc, body, og_image=None, extra_head="", active=None, wide=False, og_type="website", body_cls=""):
@@ -270,6 +275,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 {body}
 </main>
 <footer>&copy; {YEAR} by Madras Terrace</footer>
+{CHAT if STAGING and path.strip("/") not in FORMS else ""}
 <a class="totop" href="#top" aria-label="Back to top">&uarr;</a>
 </body>
 </html>
@@ -791,6 +797,12 @@ th{background:#efe8d9}
 .storybook .top nav a[aria-current]{color:#5f5f5f}
 .story .motto{margin:0;font-size:clamp(23px,3vw,32px);line-height:1.4;text-wrap:balance}
 .menu-btn{display:none}
+.chat{position:fixed;right:16px;bottom:18px;z-index:31;display:flex;align-items:center;gap:8px;height:46px;padding:0 18px 0 14px;border-radius:23px;background:var(--red);color:#fff;text-decoration:none;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.chat:hover,.chat:focus-visible{background:#7d1515;color:#fff}
+.chat b{font-weight:400}
+.chat~.totop{bottom:76px}
+@media (max-width:700px){.chat span{display:none}}
+@media print{.chat,.totop{display:none}}
 .totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;
  display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);
  opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s,transform .2s,visibility .2s}

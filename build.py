@@ -30,7 +30,7 @@ def public_id(i):
 # Photos stored in static/img as <name>-<width>.jpg (not on Wix). Use them as "local:<name>".
 LOCAL = {"green-architecture": (1536, 1024), "human-satisfaction": (1688, 932), "eco-friendly-house": (2448, 3264),
          "skylit-interior": (2000, 1360), "courtyard-house": (1088, 1300),
-         "beams-and-swing": (1070, 1290)}  # courtyard-house, beams-and-swing: 480 and 800 only, so ask for w <= 800
+         "beams-and-swing": (1070, 1290), "ceiling-beams": (1050, 450)}  # courtyard-house, beams-and-swing, ceiling-beams: 480 and 800 only, so ask for w <= 800
 LOCAL_WIDTHS = (480, 800, 1200)
 
 def img(i, w=900, square=False):
@@ -351,7 +351,7 @@ def page_home():
           body, extra_head=f'<script type="application/ld+json">{ld}</script>'))
 
 def page_story():
-    # Text is final copy: keep it word for word. About 70% text, 4 muted photos of our own projects.
+    # Text is final copy: keep it word for word. About 70% text, 4 muted photos plus a small strip of ceiling beams at the top of our own projects.
     beams = "local:beams-and-swing"
     court = "local:courtyard-house"
     skylit = "local:skylit-interior"
@@ -359,6 +359,7 @@ def page_story():
     body = f"""<article class="story">
 <div class="leaf leaf-top" aria-hidden="true"></div><div class="leaf leaf-side" aria-hidden="true"></div><div class="leaf leaf-right" aria-hidden="true"></div>
 <div class="col">
+<figure class="nod">{pic("local:ceiling-beams", 800, "Dark timber beams across a ceiling, by Madras Terrace", "300px", lazy=False)}</figure>
 <h1>Our Story</h1>
 <p class="intro">Madras Terrace Architects was born from a simple belief: architecture should do more than create buildings. It should create spaces that enrich lives, respect nature and stand the test of time.</p>
 </div>
@@ -773,6 +774,8 @@ th{background:#efe8d9}
 .story .intro{font-size:clamp(21px,2.4vw,25px);line-height:1.55;margin-bottom:56px}
 .story figure{margin:0}
 .story img{width:100%;height:auto;object-fit:cover;filter:saturate(.68) sepia(.12);mix-blend-mode:multiply}
+.story .nod{width:250px;margin:0 0 28px}
+.story .nod img{filter:saturate(.55) sepia(.12) opacity(.82)}
 .story .beside{max-width:1040px;margin:0 auto 34px;padding:0 20px 0 clamp(20px,calc(50% - 340px),180px);display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:44px;align-items:center}
 .story .court{margin:56px 0;max-width:500px}
 .story .inside{margin:56px 0}
@@ -817,6 +820,7 @@ footer{margin-top:30px;padding:26px 20px;text-align:center;font-size:14px;color:
  .story .beside figure{position:relative}
  .story .beside figure::after{content:"";position:absolute;left:calc(100% + 10px);bottom:0;width:calc((100vw - 40px)*.3 + 10px);aspect-ratio:620/900;background:url(/img/story-leaves-side.webp) 0 0/contain no-repeat;transform:scaleX(-1)}
  .story{padding-top:34px;font-size:18px;line-height:1.7}
+ .story .nod{width:200px;margin-bottom:18px}
  .story h1{margin-bottom:28px}.story .intro{margin-bottom:36px}
  .story .beside{display:block;padding:0 20px;margin-bottom:0}
  .story .beside figure{width:70%;margin:10px 0 40px}

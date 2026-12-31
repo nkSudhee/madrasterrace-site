@@ -68,6 +68,8 @@
       el('p', { class: 'dim' }, 'AI scores only the applications you choose. The number is its suggested score out of 100. Applications not scored yet come after the scored ones, newest first. The AI estimate does not change the order.' + (drafts ? ' ' + drafts + ' more started but not submitted.' : '')));
     if (L.ai) root.append(el('p', { class: 'dim' }, (L.alert ? 'The alert is on: at Submit, Claude checks for AI-written answers, and a candidate with a high estimate is asked once for original answers. ' : 'The alert is off: nothing is checked when a candidate submits. '),
       el('button', { type: 'button', class: 'link', onclick: function () { call('POST', 'alert', { on: !L.alert }).then(list).catch(fail); } }, L.alert ? 'Turn it off' : 'Turn it on')));
+    root.append(el('p', { class: 'dim' }, L.chat === 'not set' ? 'Google Chat messages for new applications are not set up yet.' : ['Google Chat messages for new applications: ' + L.chat + '. ',
+      el('button', { type: 'button', class: 'link', onclick: function (e) { var b = e.target; b.disabled = true; call('POST', 'chat-test', {}).then(function () { alert('Sent. Please look in Google Chat.'); }, fail).then(list); } }, 'Send a trial message')]));
     tell();
     if (L.list.some(function (a) { return a.run === 'running'; })) again('list', function (d) { L = d; drawList(); });
   }
@@ -168,5 +170,7 @@
         }));
       }));
   }
-  list();
+  var first = Number(new URLSearchParams(location.search).get('open')); // from the link in a Google Chat message
+  if (first) history.replaceState(null, '', location.pathname);
+  list().then(function () { if (first && L) one(first); });
 })();

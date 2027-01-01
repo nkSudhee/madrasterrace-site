@@ -813,7 +813,7 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 CSS = """
-:root{--red:#9b1c1c;--accent:ACCENT;--accent-dark:DARK;--green:#d5e6a0;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e2dccf;--paper:#f9f5ec url(/img/paper-light.webp) 0 0/500px}
+:root{--red:#9b1c1c;--accent:ACCENT;--accent-dark:DARK;--menu:MENU;--green:#d5e6a0;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e2dccf;--paper:#f9f5ec url(/img/paper-light.webp) 0 0/500px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font:300 18px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
@@ -823,8 +823,8 @@ strong,h1,h2,h3{font-weight:700}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
 .top{max-width:1040px;margin:0 auto;padding:14px 20px 0}
 .top nav{display:flex;flex-wrap:wrap;gap:4px 28px}
-.top nav a{color:var(--accent);text-decoration:none;text-transform:uppercase;font-size:15px;padding:12px 0 8px;border-top:3px solid transparent}
-.top nav a:hover{border-top-color:var(--accent)}
+.top nav a{color:var(--menu);text-decoration:none;text-transform:uppercase;font-size:15px;padding:12px 0 8px;border-top:3px solid transparent}
+.top nav a:hover{border-top-color:var(--menu)}
 .top nav a[aria-current]{color:#666;border-top-color:#777}
 .brand{display:inline-block;margin:22px 0 10px;font:400 clamp(15px,3.4vw,21px)/1 Michroma,Verdana,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .brand span{font-variant:small-caps;text-transform:none;font-size:1.05em}
@@ -998,7 +998,7 @@ footer a{color:inherit}
  .top.hide{transform:translateY(-100%)}
  .top.open{max-height:100vh;overflow-y:auto}
  .brand{order:1;margin:14px 12px 14px 0;flex:1 1 0;min-width:0}
- .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--accent);color:var(--accent);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
+ .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--menu);color:var(--menu);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
  .top nav{order:3;width:100%;flex-direction:column;gap:0;padding-bottom:8px}
  .js .top nav{display:none}
  .js .top.open nav{display:flex}
@@ -1023,8 +1023,8 @@ footer a{color:inherit}
 """
 # Menu, links and buttons: green instead of red, asked for on 1 Jan 2027. Red (--red) stays for errors and warnings.
 # On staging only until it may go live: then use the green for both.
-ACCENT = ("#4f6420", "#3d4e18") if STAGING else ("#9b1c1c", "#7d1515")
-CSS = CSS.replace("ACCENT", ACCENT[0]).replace("DARK", ACCENT[1])
+ACCENT = ("#4f6420", "#3d4e18", "#1f7d1f") if STAGING else ("#9b1c1c", "#7d1515", "#9b1c1c")  # links and buttons, pressed, menu
+CSS = CSS.replace("ACCENT", ACCENT[0]).replace("DARK", ACCENT[1]).replace("MENU", ACCENT[2])
 
 def main():
     if os.path.exists(OUT):

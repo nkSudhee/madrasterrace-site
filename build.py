@@ -539,7 +539,7 @@ def page_customer():
 <p>Practical guidance for your own site or building, on questions such as:</p>
 <ul>
 <li>How much should you plan and design before construction starts?</li>
-<li>Should you <a href="/post/rebuild-or-renovate">rebuild or renovate</a>?</li>
+<li>Should you <a href="/post/rebuild-or-renovate">rebuild or&nbsp;renovate</a>?</li>
 <li>How can your home stay naturally cool and bright?</li>
 <li>What drives the budget? How do approvals work?</li>
 <li>What is a sensible next step?</li>

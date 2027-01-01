@@ -508,9 +508,11 @@ def page_forms():
 # only once the article has been read (see JS), so it is not in the menu or the sitemap.
 # On staging only for now. To put it live, drop the STAGING checks in page_customer(), page_privacy() and page_posts()
 CUSTOMER_PATH = "/your-project"
+# Who makes the calls, for now. Described as on the Home page; change it here when someone else takes over
+CALLER = "<strong>Sudheendra NK</strong>, a Chartered Engineer with 30+ years of experience, who drives every project of ours from a budgeting point of view."
 CALL_ME = '''<div class="callme" id="callme">
 <h2>Shall we call you?</h2>
-<p>Tell us how to reach you, and we will call you to discuss your project.</p>
+<p>Leave your number, and we will call you the same day or the next day to discuss your project.</p>
 <form id="callform" novalidate>
 <label for="cm-name">Your name</label><input id="cm-name" name="name" type="text" autocomplete="name" maxlength="80" required>
 <label for="cm-phone">Phone number</label><input id="cm-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
@@ -529,24 +531,26 @@ def page_customer():
     body = f"""<section class="wrap customer">
 <div class="cu-text">
 <h1>Planning to build or renovate?</h1>
-<p class="cu-lead">This page is for you if you are thinking about a new building, or about what to do with an old one. Every project of ours begins with listening, so let us start with a conversation.</p>
+<p class="cu-lead">A short conversation early on can save you time, money and worry later. Tell us what you have in mind, and we will help you see your way forward.</p>
 <figure>{pic("local:courtyard-house", 800, "Courtyard House by Madras Terrace: a young tree growing in an open courtyard, with stone-clad walls and timber windows around it", "(max-width:760px) 100vw, 560px", lazy=False)}</figure>
-<h2>You may be</h2>
+<h2>What you get from the call</h2>
+<p>Practical guidance for your own site or building, on questions such as:</p>
 <ul>
-<li>planning a house that stays naturally cool and bright</li>
-<li>living with a leaky roof, wet walls or bathroom leaks</li>
-<li>wondering whether to <a href="/post/rebuild-or-renovate">rebuild or renovate</a></li>
-<li>planning a commercial building, a school, or the interiors of a home or office</li>
+<li>Should you <a href="/post/rebuild-or-renovate">rebuild or renovate</a>?</li>
+<li>What could be behind a leaky roof, wet walls or bathroom leaks, and what should you check first?</li>
+<li>How can your home stay naturally cool and bright?</li>
+<li>What shapes the budget, and which approvals should you plan for?</li>
+<li>What is a sensible next step?</li>
 </ul>
-<h2>What we talk about</h2>
-<p>Tell us about the place, the people who will use it and what you hope for. Ask us anything you have been wondering about.</p>
+<h2>Who will call you</h2>
+<p>{CALLER} You will hear from us the same day or the next day.</p>
 <h2>Good to keep handy</h2>
-<p>None of this is a must. It only makes the conversation easier.</p>
+<p>None of this is a must. It only makes the guidance more useful.</p>
 <ul>
-<li>where the site or building is</li>
-<li>its rough size and, for an old building, its age</li>
-<li>photos or drawings, if you have them</li>
-<li>what you would like to build or change</li>
+<li>where the site or building is, and its rough size</li>
+<li>for an old building, its age and any photos</li>
+<li>when you would like to start</li>
+<li>a rough budget, if you have one</li>
 </ul>
 </div>
 <div class="cu-form">
@@ -729,7 +733,7 @@ document.addEventListener('DOMContentLoaded', function () {
       .then(function (j) {
         var p = document.createElement('p'), b = document.createElement('strong');
         p.className = 'cm-done'; p.tabIndex = -1; b.textContent = 'Thank you. We have your request.';
-        p.append(b, document.createElement('br'), 'We will call you on ' + j.phone + ' to discuss your project.');
+        p.append(b, document.createElement('br'), 'We will call you on ' + j.phone + ', today or tomorrow.');
         form.replaceWith(p); p.focus();
       })
       .catch(function (x) {

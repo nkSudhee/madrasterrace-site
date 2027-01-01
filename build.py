@@ -504,12 +504,32 @@ def page_forms():
                 f'src="https://docs.google.com/forms/d/e/{fid}/viewform?embedded=true" loading="lazy">Loading…</iframe></section>')
         write("/" + slug, layout("/" + slug, t, d, body, active="/internship" if slug == "internship" else "/contact-us"))
 
+# "Call me to discuss": a short form for customers on the Contact page, taken by call/.
+# On staging only for now. To put it live, drop the STAGING check here and in page_privacy()
+CALL_ME = '''<div class="callme" id="callme">
+<h2>For customers: planning to build or renovate?</h2>
+<p>Tell us how to reach you, and we will call you to discuss your project.</p>
+<p>This is only for customers. For internships and jobs, please use the forms below.</p>
+<button class="btn" type="button" aria-expanded="false" aria-controls="callform">Call me to discuss</button>
+<form id="callform" hidden novalidate>
+<label for="cm-name">Your name</label><input id="cm-name" name="name" type="text" autocomplete="name" maxlength="80" required>
+<label for="cm-phone">Phone number</label><input id="cm-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
+<label for="cm-note">About your project <span>(if you like)</span></label><textarea id="cm-note" name="note" rows="3" maxlength="500" aria-describedby="cm-eg"></textarea>
+<small id="cm-eg">For example, a new house or a renovation, where it is, and a good time to call.</small>
+<div class="cm-more" aria-hidden="true"><label for="cm-more">Leave this empty</label><input id="cm-more" name="more" type="text" tabindex="-1" autocomplete="off"></div>
+<p class="cm-say" role="alert"></p>
+<button class="btn" type="submit">Please call me</button>
+<small>We use these details only to call you about your project. <a href="/privacy">Privacy</a></small>
+</form>
+</div>
+'''
+
 def page_contact():
     body = """<section class="wrap contact">
 <h1 class="sr">Contact Madras Terrace Architects</h1>
 <p><strong>Office:</strong><br>#702, Anna Salai<br>Mount Casa Blanca<br>Chennai 600 006</p>
 <p><strong>Mobile:</strong> <a href="tel:+917200090909">+91-72000-90909</a></p>
-<p>If you are seeking an Internship, please fill out <a href="/internship">this form</a>.</p>
+""" + (CALL_ME if STAGING else "") + """<p>If you are seeking an Internship, please fill out <a href="/internship">this form</a>.</p>
 <p>If you are looking for a Junior Architect opportunity, please fill out <a href="/junior-architect">this form</a>.</p>
 <p>If you are looking for a Site Engineer opportunity, please fill out <a href="/site-engineer">this form</a>.</p>
 <p>In case of any other queries, please write to <a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a></p>
@@ -521,7 +541,13 @@ def page_contact():
     write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))
 
-# Also linked from Google's sign-in screen. It must stay true to what apply/ does: change both together.
+CALL_PRIVACY = '''<h2>When you ask us to call you</h2>
+<p>If you use "Call me to discuss" on our Contact page, we keep your name, phone number and note, and when you sent them. We use them only to call you about your project. They reach our office as a Google Chat message and are kept in a list on this website that only the directors can open.</p>
+<p>To stop misuse, the website remembers for about an hour which internet connection a request came from. This is not kept with your request.</p>
+<p>We delete requests from this website after 12 months. To have yours deleted earlier, from Google Chat too, write to us at the address below and mention the phone number you gave.</p>
+'''
+
+# Also linked from Google's sign-in screen. It must stay true to what apply/ and call/ do: change both together.
 def page_privacy():
     mail = '<a href="mailto:info@madrasterrace.com">info@madrasterrace.com</a>'
     body = f"""<article class="wrap post">
@@ -531,7 +557,7 @@ def page_privacy():
 <p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. Our hosting company may keep short technical records of visits.</p>
 <h2>When you write to us or call us</h2>
 <p>We use what you tell us to reply to you and to work on your project.</p>
-<h2>When you apply for an internship or a job</h2>
+{CALL_PRIVACY if STAGING else ""}<h2>When you apply for an internship or a job</h2>
 <p>You sign in with Google on our application form. Google gives us your name, email address and a Google account number, so that we know who is applying. We do not see your password, and we do not get access to your Gmail, Drive, contacts or anything else in your Google account. We use these details only for your application.</p>
 <p>We also keep:</p>
 <ul>
@@ -550,7 +576,7 @@ def page_privacy():
 <h2>To see, correct or delete your information</h2>
 <p>Write to {mail} from the email address you applied with. Tell us if you also emailed us your portfolio, so that we can delete that too.</p>
 <p>Madras Terrace, #702, Anna Salai, Mount Casa Blanca, Chennai 600 006.</p>
-<p>Last updated: 31 December 2026</p>
+<p>Last updated: {"1 January 2027" if STAGING else "31 December 2026"}</p>
 </article>"""
     write("/privacy", layout("/privacy", "Privacy | Madras Terrace Architects, Chennai",
           "What information Madras Terrace collects through this website and its application forms, why, and how to have it deleted.", body))
@@ -632,6 +658,35 @@ def sitemap(tags):
     open(os.path.join(OUT, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 
 JS = r"""
+// Contact page: "Call me to discuss"
+document.addEventListener('DOMContentLoaded', function () {
+  var box = document.getElementById('callme'), form = document.getElementById('callform');
+  if (!form) return;
+  var open = box.querySelector('button'), say = form.querySelector('.cm-say'), send = form.querySelector('[type=submit]'), since;
+  open.addEventListener('click', function () {
+    form.hidden = false; open.hidden = true; since = Date.now(); form.elements.name.focus();
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = form.elements, empty = !f.name.value.trim() ? f.name : !f.phone.value.trim() ? f.phone : null;
+    say.textContent = '';
+    if (empty) { say.textContent = empty === f.name ? 'Please write your name.' : 'Please write your phone number.'; empty.focus(); return; }
+    send.disabled = true; send.textContent = 'Sending\u2026';
+    fetch('/call/request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: f.name.value, phone: f.phone.value, note: f.note.value, more: f.more.value, took: Date.now() - since }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw { say: j.error }; return j; }); })
+      .then(function (j) {
+        var p = document.createElement('p'), b = document.createElement('strong');
+        p.className = 'cm-done'; p.tabIndex = -1; b.textContent = 'Thank you. We have your request.';
+        p.append(b, document.createElement('br'), 'We will call you on ' + j.phone + ' to discuss your project.');
+        form.replaceWith(p); p.focus();
+      })
+      .catch(function (x) {
+        say.textContent = x.say || 'That did not go through. Please check your internet connection and try again, or call us on +91-72000-90909.';
+        send.disabled = false; send.textContent = 'Please call me';
+      });
+  });
+});
 document.addEventListener('DOMContentLoaded', function () {
   // Phone menu
   var top = document.querySelector('.top'), btn = document.querySelector('.menu-btn');
@@ -836,6 +891,20 @@ th{background:#efe8d9}
 .chat b{font-weight:400}
 .chat~.totop{bottom:76px}
 @media (max-width:700px){.chat span{display:none}}
+.callme{max-width:560px;margin:30px 0 36px;padding:24px 24px 26px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8}
+.callme p{margin:0 0 14px}
+.callme h2{font-size:23px;line-height:1.3;margin:0 0 8px}
+.callme .btn{display:block;font:700 17px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--red);color:#fff;border:1px solid var(--red);border-radius:3px;padding:14px 24px;cursor:pointer}
+.callme .btn:hover{background:#7d1515}.callme .btn[disabled]{opacity:.5;cursor:default}
+html:not(.js) .callme,.callme [hidden]{display:none}
+.callme label{display:block;font-weight:700;margin:16px 0 5px}.callme label span{font-weight:300}
+.callme input,.callme textarea{display:block;width:100%;font:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid #8d867a;border-radius:3px;padding:11px 12px;min-height:46px;resize:vertical}
+.callme :is(input,textarea),.callme .cm-done{scroll-margin-top:110px}
+.callme small{display:block;font-size:15px;line-height:1.45;color:var(--mute);margin:7px 0 0}
+.callme :is(input,textarea,button):focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.callme .cm-more{position:absolute;left:-9999px}
+.callme .cm-say{color:var(--red);font-weight:700;margin:16px 0}
+.callme .cm-done{margin:0;outline:none}
 @media print{.chat,.totop{display:none}}
 .totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;
  display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);

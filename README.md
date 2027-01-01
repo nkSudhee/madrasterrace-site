@@ -21,6 +21,10 @@ Claude scores an application only when a director presses "Run with AI". At Subm
 Google sign-in needs the redirect addresses `https://new.madrasterrace.in/apply/callback` and `https://www.madrasterrace.com/apply/callback`.
 This repository is public: questions, scoring guides and applications live only in the database.
 
+## Call requests
+"Call me to discuss" on the Contact page is taken by `call/`: name, phone number and an optional note, without sign-in. A request is saved in the database, then announced in Google Chat (`GOOGLE_CHAT_WEBHOOK_URL`); if Chat is down it is tried again every 10 minutes. The directors' list is at /call/requests. State: /call/status.
+A hidden box, a minimum time and limits per connection, number and day keep programs out. The form works only on a site whose built Contact page has the button (`CALL_ME` in `build.py`). The privacy page describes what is kept: change both together.
+
 ## Edit page
 `edit/` is the directors' page at https://new.madrasterrace.in/edit: tap a text, change it, Save. It uses the sign-in and the database of the application form.
 - Saving shows on staging at once. To put it on the live site, a director opens https://www.madrasterrace.com/edit ("Copy to the live website" on the edit page). It fetches the wording and the question bank from staging, lists every difference, and copies only what is ticked. See `edit/copy.js`.

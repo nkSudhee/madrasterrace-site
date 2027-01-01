@@ -11,6 +11,7 @@ const host = req => (req.headers.host || '').toLowerCase().split(':')[0];
 const app = express();
 const apply = require('./apply')({ liveHosts: LIVE_HOSTS });
 const edit = require('./edit')({ live: LIVE, stage: STAGE, apply });
+const call = require('./call')({ live: LIVE, stage: STAGE, apply });
 app.disable('x-powered-by');
 app.use(compression());
 app.use((req, res, next) => {
@@ -22,6 +23,7 @@ app.use((req, res, next) => {
 });
 app.use('/apply', apply.router);
 app.use('/edit', edit.router);
+app.use('/call', call.router);
 // Browsers ask for /favicon.ico on their own; send them to the same 32px icon the pages link to.
 const iconMatch = fs.readFileSync(path.join(LIVE, 'index.html'), 'utf8').match(/<link rel="icon"[^>]*href="([^"]+)"/);
 const ICON = iconMatch ? iconMatch[1].replace(/&amp;/g, '&') : null;

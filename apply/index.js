@@ -106,9 +106,9 @@ module.exports = function apply({ liveHosts }) {
     res.set('Cache-Control', 'public, max-age=31536000, immutable').type(path.extname(req.params.f)).send(a.b);
   });
 
-  const back = (to, id) => to === 'review' ? '/apply/review' + (id ? '?open=' + id : '') : to === 'edit' ? '/edit' : '/' + (ROLES[to] ? to : 'internship');
+  const back = (to, id) => to === 'review' ? '/apply/review' + (id ? '?open=' + id : '') : to === 'edit' ? '/edit' : to === 'calls' ? '/call/requests' : '/' + (ROLES[to] ? to : 'internship');
   r.get('/login', (req, res) => {
-    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || ['review', 'edit'].includes(req.query.to) ? req.query.to : 'internship', open: /^\d{1,9}$/.test(req.query.open) ? Number(req.query.open) : undefined, exp: Date.now() + 600000 });
+    const state = seal({ kind: 'state', n: crypto.randomBytes(16).toString('hex'), to: ROLES[req.query.to] || ['review', 'edit', 'calls'].includes(req.query.to) ? req.query.to : 'internship', open: /^\d{1,9}$/.test(req.query.open) ? Number(req.query.open) : undefined, exp: Date.now() + 600000 });
     setCookie(req, res, 'mt_state', state, 600);
     res.redirect(AUTH_URL + '?' + new URLSearchParams({ client_id: E.GOOGLE_CLIENT_ID, redirect_uri: origin(req) + '/apply/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' }));
   });
@@ -426,5 +426,5 @@ module.exports = function apply({ liveHosts }) {
       try { await c.query('BEGIN'); await fn(c); await c.query('COMMIT'); } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     },
   };
-  return { router: r, page, formPage, sample, bank, openOn, auth: { userOf, isDirector, origin, envOf, ready: () => !!store && GOOGLE } };
+  return { router: r, css: link('apply.css'), page, formPage, sample, bank, openOn, auth: { userOf, isDirector, origin, envOf, ready: () => !!store && GOOGLE } };
 };

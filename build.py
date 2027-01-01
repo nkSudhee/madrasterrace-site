@@ -226,6 +226,8 @@ NAV = [("Home", "/"), ("Our Story", "/our-story"), ("Philosophy", "/philosophy")
 
 # The Chat button on every page but the application forms (Sudhee, 2026-12-31): opens WhatsApp with the office number.
 # On staging only, until Sudhee says it can go live: then drop the STAGING check in layout()
+# The WhatsApp Chat button is switched off for now, on staging and live. To bring it back on staging, set this to True.
+SHOW_CHAT = False
 CHAT_URL = "https://wa.me/917200090909?text=" + urllib.parse.quote("Hello Madras Terrace, I found you on your website. ")
 CHAT = f'''<a class="chat" href="{CHAT_URL}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8.3 10.4h7.4M8.3 13.6h4.8"/></svg><b>Chat<span> on WhatsApp</span></b></a>'''
 
@@ -275,7 +277,7 @@ def layout(path, title, desc, body, og_image=None, extra_head="", active=None, w
 {body}
 </main>
 <footer>&copy; {YEAR} by Madras Terrace &middot; <a href="/privacy">Privacy</a></footer>
-{CHAT if STAGING and path.strip("/") not in FORMS else ""}
+{CHAT if SHOW_CHAT and STAGING and path.strip("/") not in FORMS else ""}
 <a class="totop" href="#top" aria-label="Back to top">&uarr;</a>
 </body>
 </html>
@@ -504,6 +506,60 @@ def page_forms():
                 f'src="https://docs.google.com/forms/d/e/{fid}/viewform?embedded=true" loading="lazy">Loading…</iframe></section>')
         write("/" + slug, layout("/" + slug, t, d, body, active="/internship" if slug == "internship" else "/contact-us"))
 
+# The page for customers, with the "call me" form that call/ takes. Reached from the button after an article, which shows
+# only once the article has been read (see JS), so it is not in the menu or the sitemap.
+CUSTOMER_PATH = "/your-project"
+# Who makes the calls, for now; change it here when someone else takes over
+CALLER = "<strong>Sudheendra NK</strong>, Director, or <strong>Archana Y</strong>, Principal Architect, who drive every project of ours."
+CALL_ME = '''<div class="callme" id="callme">
+<h2>Shall we call you?</h2>
+<p>Leave your number, and we will call you the same day or the next day to discuss your project.</p>
+<form id="callform" novalidate>
+<label for="cm-name">Your name</label><input id="cm-name" name="name" type="text" autocomplete="name" maxlength="80" required>
+<label for="cm-phone">Phone number</label><input id="cm-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
+<label for="cm-note">About your project <span>(if you like)</span></label><textarea id="cm-note" name="note" rows="3" maxlength="500" aria-describedby="cm-eg"></textarea>
+<small id="cm-eg">For example, a new house or a renovation, where it is, and a good time to call.</small>
+<div class="cm-more" aria-hidden="true"><label for="cm-more">Leave this empty</label><input id="cm-more" name="more" type="text" tabindex="-1" autocomplete="off"></div>
+<p class="cm-say" role="alert"></p>
+<button class="btn" type="submit">Call me to discuss</button>
+<small>We use these details only to call you about your project. <a href="/privacy">Privacy</a></small>
+</form>
+</div>'''
+
+def page_customer():
+    body = f"""<section class="wrap customer">
+<div class="cu-text">
+<h1>Planning to build or&nbsp;renovate?</h1>
+<p class="cu-lead">A short conversation early on can get you moving in the <strong>right direction</strong> sooner. Tell us what you have in mind, and we will help you find your way forward.</p>
+<figure>{pic("local:courtyard-house", 800, "Courtyard House by Madras Terrace: a young tree growing in an open courtyard, with stone-clad walls and timber windows around it", "(max-width:760px) 100vw, 560px", lazy=False)}</figure>
+<h2>What you get from the conversation</h2>
+<p>Practical guidance for your own site or building, on questions such as:</p>
+<ul>
+<li>How much should you plan and design before construction starts?</li>
+<li>Should you <a href="/post/rebuild-or-renovate">rebuild or&nbsp;renovate</a>?</li>
+<li>How can your home stay naturally cool and bright?</li>
+<li>What drives the budget? How do approvals work?</li>
+<li>What is a sensible next step?</li>
+</ul>
+<h2>Who you will talk to</h2>
+<p>{CALLER}</p>
+<h2>Good to keep handy</h2>
+<p>None of this is a must. It only makes the guidance more useful.</p>
+<ul>
+<li>A rough sketch or dimensions</li>
+<li>For an old building, its age and any photos</li>
+<li>Google Maps location of the site or building</li>
+<li>Your timeline, if you have one</li>
+</ul>
+</div>
+<div class="cu-form">
+{CALL_ME}
+<p class="cu-else">Looking for an internship or a job? Please see our <a href="/contact-us">Contact page</a>.</p>
+</div>
+</section>"""
+    write(CUSTOMER_PATH, layout(CUSTOMER_PATH, "Planning to Build or Renovate? | Madras Terrace Architects, Chennai",
+          "For people planning a new building or a renovation in Chennai: leave your number and Madras Terrace Architects will call you to discuss your project.", body))
+
 def page_contact():
     body = """<section class="wrap contact">
 <h1 class="sr">Contact Madras Terrace Architects</h1>
@@ -521,17 +577,24 @@ def page_contact():
     write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))
 
-# Also linked from Google's sign-in screen. It must stay true to what apply/ does: change both together.
+READ_PRIVACY = "When you read an article, your browser works out whether you have had time to read it, so that it can show a button at the end. This is not stored or sent to us. "
+CALL_PRIVACY = '''<h2>When you ask us to call you</h2>
+<p>If you ask for a call on our page for customers, we keep your name, phone number and note, and when you sent them. We use them only to call you about your project. They reach our office as a Google Chat message and are kept in a list on this website that only the directors can open.</p>
+<p>To stop misuse, the website remembers for about an hour which internet connection a request came from. This is not kept with your request.</p>
+<p>We delete requests from this website after 12 months. To have yours deleted earlier, from Google Chat too, write to us at the address below and mention the phone number you gave.</p>
+'''
+
+# Also linked from Google's sign-in screen. It must stay true to what apply/ and call/ do: change both together.
 def page_privacy():
     mail = '<a href="mailto:info@madrasterrace.com">info@madrasterrace.com</a>'
     body = f"""<article class="wrap post">
 <h1>Privacy</h1>
 <p>This page says what information Madras Terrace collects through this website, why, and how to have it deleted.</p>
 <h2>When you look around the website</h2>
-<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. Our hosting company may keep short technical records of visits.</p>
+<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. {READ_PRIVACY}Our hosting company may keep short technical records of visits.</p>
 <h2>When you write to us or call us</h2>
 <p>We use what you tell us to reply to you and to work on your project.</p>
-<h2>When you apply for an internship or a job</h2>
+{CALL_PRIVACY}<h2>When you apply for an internship or a job</h2>
 <p>You sign in with Google on our application form. Google gives us your name, email address and a Google account number, so that we know who is applying. We do not see your password, and we do not get access to your Gmail, Drive, contacts or anything else in your Google account. We use these details only for your application.</p>
 <p>We also keep:</p>
 <ul>
@@ -550,7 +613,7 @@ def page_privacy():
 <h2>To see, correct or delete your information</h2>
 <p>Write to {mail} from the email address you applied with. Tell us if you also emailed us your portfolio, so that we can delete that too.</p>
 <p>Madras Terrace, #702, Anna Salai, Mount Casa Blanca, Chennai 600 006.</p>
-<p>Last updated: 31 December 2026</p>
+<p>Last updated: 1 January 2027</p>
 </article>"""
     write("/privacy", layout("/privacy", "Privacy | Madras Terrace Architects, Chennai",
           "What information Madras Terrace collects through this website and its application forms, why, and how to have it deleted.", body))
@@ -584,6 +647,9 @@ def page_explore():
         feed_page(f"/explore/tags/{slugify(t)}", f"{t} | Madras Terrace", f"Posts tagged {t} on Madras Terrace Architects.", ps, heading=t)
     return tags
 
+# After every article, hidden until the JS below finds that it has been read.
+CALL_LINK = f'<aside class="readon" id="readon" hidden><p>Planning to build or renovate?</p><a class="btn" href="{CUSTOMER_PATH}">Talk to us about your project</a></aside>'
+
 def page_posts():
     for p in POSTS:
         im = first_image(p)
@@ -595,7 +661,7 @@ def page_posts():
                   [q for q in POSTS if q["slug"] != p["slug"]][:3]
         rel = "".join(f'<li><a href="/post/{q["slug"]}">{esc(q["title"])}</a></li>' for q in related)
         body = (f'<article class="wrap post"><h1>{esc(p["title"])}</h1><p class="byline">{meta}{upd}</p>'
-                f'{render_body(p["body"])}<div class="chips">{chips}</div>'
+                f'{render_body(p["body"])}{CALL_LINK}<div class="chips">{chips}</div>'
                 f'<aside class="related"><h3>Recent posts</h3><ul>{rel}</ul></aside></article>')
         d = excerpt(p, 155)
         ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"],
@@ -632,6 +698,49 @@ def sitemap(tags):
     open(os.path.join(OUT, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 
 JS = r"""
+// The button after an article shows once the article has been read: its end has been on the screen, and enough time has
+// gone by for its length (two fifths of a normal reading time, 15 to 90 seconds). Only time with the page in view and in
+// use counts. Worked out here only: nothing is stored or sent, and the privacy page says so.
+document.addEventListener('DOMContentLoaded', function () {
+  var box = document.getElementById('readon');
+  if (!box) return;
+  var words = box.parentNode.textContent.trim().split(/\s+/).length, need = Math.min(90, Math.max(15, words / 10));
+  var spent = 0, moved = Date.now(), last = box.previousElementSibling, timer;
+  ['scroll', 'pointermove', 'touchstart', 'keydown'].forEach(function (n) { addEventListener(n, function () { moved = Date.now(); }, { passive: true }); });
+  var ended = false;
+  timer = setInterval(function () {
+    if (document.hidden) return;
+    if (Date.now() - moved < 45000) spent++;
+    if (last.getBoundingClientRect().bottom < innerHeight) ended = true;
+    if (ended && spent >= need) { box.hidden = false; clearInterval(timer); }
+  }, 1000);
+});
+// The page for customers: "Call me to discuss"
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('callform');
+  if (!form) return;
+  var say = form.querySelector('.cm-say'), send = form.querySelector('[type=submit]'), since = Date.now();
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = form.elements, empty = !f.name.value.trim() ? f.name : !f.phone.value.trim() ? f.phone : null;
+    say.textContent = '';
+    if (empty) { say.textContent = empty === f.name ? 'Please write your name.' : 'Please write your phone number.'; empty.focus(); return; }
+    send.disabled = true; send.textContent = 'Sending\u2026';
+    fetch('/call/request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: f.name.value, phone: f.phone.value, note: f.note.value, more: f.more.value, took: Date.now() - since }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw { say: j.error }; return j; }); })
+      .then(function (j) {
+        var p = document.createElement('p'), b = document.createElement('strong');
+        p.className = 'cm-done'; p.tabIndex = -1; b.textContent = 'Thank you. We have your request.';
+        p.append(b, document.createElement('br'), 'We will call you on ' + j.phone + ', today or tomorrow.');
+        form.replaceWith(p); p.focus();
+      })
+      .catch(function (x) {
+        say.textContent = x.say || 'That did not go through. Please check your internet connection and try again, or call us on +91-72000-90909.';
+        send.disabled = false; send.textContent = 'Call me to discuss';
+      });
+  });
+});
 document.addEventListener('DOMContentLoaded', function () {
   // Phone menu
   var top = document.querySelector('.top'), btn = document.querySelector('.menu-btn');
@@ -701,7 +810,7 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 CSS = """
-:root{--red:#9b1c1c;--green:#d5e6a0;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e2dccf;--paper:#f9f5ec url(/img/paper-light.webp) 0 0/500px}
+:root{--red:#9b1c1c;--accent:ACCENT;--accent-dark:DARK;--menu:MENU;--green:#d5e6a0;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e2dccf;--paper:#f9f5ec url(/img/paper-light.webp) 0 0/500px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font:300 18px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
@@ -711,8 +820,8 @@ strong,h1,h2,h3{font-weight:700}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
 .top{max-width:1040px;margin:0 auto;padding:14px 20px 0}
 .top nav{display:flex;flex-wrap:wrap;gap:4px 28px}
-.top nav a{color:var(--red);text-decoration:none;text-transform:uppercase;font-size:15px;padding:12px 0 8px;border-top:3px solid transparent}
-.top nav a:hover{border-top-color:var(--red)}
+.top nav a{color:var(--menu);text-decoration:none;text-transform:uppercase;font-size:15px;padding:12px 0 8px;border-top:3px solid transparent}
+.top nav a:hover{border-top-color:var(--menu)}
 .top nav a[aria-current]{color:#666;border-top-color:#777}
 .brand{display:inline-block;margin:22px 0 10px;font:400 clamp(15px,3.4vw,21px)/1 Michroma,Verdana,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .brand span{font-variant:small-caps;text-transform:none;font-size:1.05em}
@@ -750,7 +859,7 @@ main a{overflow-wrap:anywhere}
 .offer h2{font-size:28px;margin:0 0 12px}
 .offer h3{margin:18px 0 8px}
 .offer .imgs{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.more{font-weight:700;color:var(--red)}
+.more{font-weight:700;color:var(--accent)}
 .offer .links{padding-left:20px;margin:0 0 10px}
 .offer .links li{margin:0 0 6px}
 .gallery{columns:3 260px;column-gap:14px;padding:24px 0}
@@ -765,10 +874,10 @@ main a{overflow-wrap:anywhere}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .skip{position:absolute;left:-9999px;top:0;background:#fff;padding:10px 14px;z-index:10}
 .skip:focus{left:10px}
-a:focus-visible,iframe:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+a:focus-visible,iframe:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .cats{display:flex;flex-wrap:wrap;gap:8px 22px}
 .cats a{text-decoration:none;color:var(--mute);padding:4px 0;border-bottom:2px solid transparent}
-.cats a[aria-current]{color:var(--ink);border-bottom-color:var(--red)}
+.cats a[aria-current]{color:var(--ink);border-bottom-color:var(--accent)}
 .post-card{position:relative;display:grid;grid-template-columns:240px 1fr;grid-template-areas:"th title" "th meta" "th ex" "th more" "th .";
  grid-template-rows:auto auto auto auto 1fr;column-gap:22px;padding-bottom:30px;border-bottom:1px solid var(--line)}
 .post-card.no-th{grid-template-columns:1fr;grid-template-areas:"title" "meta" "ex" "more"}
@@ -779,8 +888,8 @@ a:focus-visible,iframe:focus-visible{outline:3px solid var(--red);outline-offset
 .post-card .meta{grid-area:meta;margin:0 0 10px}
 .post-card .th{grid-area:th}
 .post-card .ex{grid-area:ex;margin:0 0 8px}
-.post-card .more{grid-area:more;font-weight:700;color:var(--red)}
-.post-card:has(a:focus-visible){outline:3px solid var(--red);outline-offset:4px}
+.post-card .more{grid-area:more;font-weight:700;color:var(--accent)}
+.post-card:has(a:focus-visible){outline:3px solid var(--accent);outline-offset:4px}
 .post-card h2 a:focus-visible{outline:none}
 .th img{width:100%;aspect-ratio:4/3;object-fit:cover}
 .meta{font-size:14px;color:var(--mute)}
@@ -801,6 +910,18 @@ th,td{border:1px solid #ccc;padding:8px 10px;text-align:left;vertical-align:top}
 th{background:#efe8d9}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:34px}
 .chips a{border:1px solid #bbb;padding:5px 12px;text-decoration:none;font-size:14px;border-radius:2px}
+.readon{margin:38px 0 0;padding:22px 24px 24px;border:1px solid #c5d592;border-left:4px solid var(--accent);background:#f5f8e6;animation:readon .6s}
+.readon[hidden]{display:none}.readon p{margin:0 0 14px;font-size:20px;font-weight:700}
+.readon .btn{display:inline-block;font-weight:700;font-size:17px;line-height:1.2;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:3px;padding:14px 24px;text-decoration:none}.readon .btn:hover{background:var(--accent-dark)}
+@keyframes readon{from{opacity:0}}
+.customer{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 54px;padding-top:30px;padding-bottom:50px;align-items:start}
+.customer h1{font-size:clamp(28px,4vw,38px);line-height:1.15;margin:0 0 14px}
+.customer .cu-text h2{font-size:23px;margin:30px 0 8px}.customer p{margin:0 0 14px}
+.customer figure{margin:24px 0 0}.customer figure img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.customer ul{margin:0;padding-left:22px}.customer li{margin:0 0 7px}
+.cu-form{position:sticky;top:20px}.cu-else{font-size:16px;color:var(--mute)}
+@media (max-width:760px){.customer{grid-template-columns:minmax(0,1fr)}.cu-form{position:static}}
+@media (prefers-reduced-motion:reduce){.readon{animation:none}}
 .related{margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
@@ -831,13 +952,27 @@ th{background:#efe8d9}
 .storybook .top nav a[aria-current]{color:#5f5f5f}
 .story .motto{margin:0;font-size:clamp(23px,3vw,32px);line-height:1.4;text-wrap:balance}
 .menu-btn{display:none}
-.chat{position:fixed;right:16px;bottom:18px;z-index:31;display:flex;align-items:center;gap:8px;height:46px;padding:0 18px 0 14px;border-radius:23px;background:var(--red);color:#fff;text-decoration:none;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.chat:hover,.chat:focus-visible{background:#7d1515;color:#fff}
+.chat{position:fixed;right:16px;bottom:18px;z-index:31;display:flex;align-items:center;gap:8px;height:46px;padding:0 18px 0 14px;border-radius:23px;background:var(--accent);color:#fff;text-decoration:none;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.chat:hover,.chat:focus-visible{background:var(--accent-dark);color:#fff}
 .chat b{font-weight:400}
 .chat~.totop{bottom:76px}
 @media (max-width:700px){.chat span{display:none}}
+.callme{max-width:560px;margin:0 0 20px;padding:24px 24px 26px;border:1px solid #c5d592;border-left:4px solid var(--accent);background:#f5f8e6}
+.callme p{margin:0 0 14px}
+.callme h2{font-size:23px;line-height:1.3;margin:0 0 8px}
+.callme .btn{display:block;font:700 17px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:3px;padding:14px 24px;cursor:pointer}
+.callme .btn:hover{background:var(--accent-dark)}.callme .btn[disabled]{opacity:.5;cursor:default}
+html:not(.js) .callme{display:none}
+.callme label{display:block;font-weight:700;margin:16px 0 5px}.callme label span{font-weight:300}
+.callme input,.callme textarea{display:block;width:100%;font:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid #8d867a;border-radius:3px;padding:11px 12px;min-height:46px;resize:vertical}
+.callme :is(input,textarea),.callme .cm-done{scroll-margin-top:110px}
+.callme small{display:block;font-size:15px;line-height:1.45;color:var(--mute);margin:7px 0 0}
+.callme :is(input,textarea,button):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.callme .cm-more{position:absolute;left:-9999px}
+.callme .cm-say{color:var(--red);font-weight:700;margin:16px 0}
+.callme .cm-done{margin:0;outline:none}
 @media print{.chat,.totop{display:none}}
-.totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;
+.totop{position:fixed;right:16px;bottom:18px;z-index:30;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;
  display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);
  opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s,transform .2s,visibility .2s}
 .totop.show{opacity:1;visibility:visible;transform:none}
@@ -860,7 +995,7 @@ footer a{color:inherit}
  .top.hide{transform:translateY(-100%)}
  .top.open{max-height:100vh;overflow-y:auto}
  .brand{order:1;margin:14px 12px 14px 0;flex:1 1 0;min-width:0}
- .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--red);color:var(--red);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
+ .menu-btn{order:2;display:block;flex:none;background:none;border:1px solid var(--menu);color:var(--menu);font-family:inherit;font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border-radius:2px}
  .top nav{order:3;width:100%;flex-direction:column;gap:0;padding-bottom:8px}
  .js .top nav{display:none}
  .js .top.open nav{display:flex}
@@ -883,6 +1018,9 @@ footer a{color:inherit}
  .hero-photo img{aspect-ratio:4/5;object-fit:cover;object-position:50% 45%}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.top,.totop{transition:none}}
 """
+# Menu, links and buttons: green instead of red, asked for on 1 Jan 2027. Red (--red) stays for errors and warnings.
+ACCENT = ("#4f6420", "#3d4e18", "#1f7d1f")  # links and buttons, pressed, menu
+CSS = CSS.replace("ACCENT", ACCENT[0]).replace("DARK", ACCENT[1]).replace("MENU", ACCENT[2])
 
 def main():
     if os.path.exists(OUT):
@@ -902,7 +1040,7 @@ def main():
                  "Interior design for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
                  "Interior design projects", "Interior design by Madras Terrace")
     # /projects is hidden for now: server.js redirects it to /offerings
-    page_renovation(); page_forms(); page_contact(); page_privacy()
+    page_renovation(); page_forms(); page_contact(); page_customer(); page_privacy()
     tags = page_explore(); page_posts(); page_404(); sitemap(tags)
     # every menu link must have a page
     missing = [h for _, h in NAV if not os.path.exists(os.path.join(OUT, h.strip("/"), "index.html"))]

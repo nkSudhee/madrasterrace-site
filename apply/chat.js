@@ -4,8 +4,8 @@ const URL_ = (process.env.GOOGLE_CHAT_WEBHOOK_URL || '').trim();
 const ok = /^https:\/\/chat\.googleapis\.com\/v1\/spaces\/[^/]+\/messages\?\S+$/.test(URL_) || /^http:\/\/localhost:\d+\//.test(URL_);
 let last = '';
 const state = () => !URL_ ? 'not set' : !ok ? 'the address is not a Google Chat webhook' : last || 'ready';
-// Names are typed by candidates: no links, mentions or formatting, and one line
-const safe = s => String(s || '').replace(/[<>*_~`|@\u0000-\u001f\u2028\u2029]/g, ' ').replace(/https?:\/\/\S*/gi, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+// Names and notes are typed by visitors: no links, mentions or formatting, and one line
+const safe = (s, n = 80) => String(s || '').replace(/[<>*_~`|@\u0000-\u001f\u2028\u2029]/g, ' ').replace(/https?:\/\/\S*/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 async function send(text) {
   if (!ok) return false;
@@ -22,4 +22,4 @@ async function send(text) {
   return false;
 }
 const applied = ({ test, role, name, ref, link }) => send(`${test ? 'TEST (staging): new' : 'New'} ${role} application: ${safe(name)}, ${ref}\n<${link}|Open the application>`);
-module.exports = { state, send, applied };
+module.exports = { state, send, safe, applied };

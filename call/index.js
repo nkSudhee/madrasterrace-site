@@ -1,4 +1,4 @@
-// "Call me to discuss" on the Contact page: a visitor leaves a name, a phone number and, if they like, a note. No sign-in.
+// "Call me to discuss" on the page for customers (/your-project): a visitor leaves a name, a phone number and, if they like, a note. No sign-in.
 // The request is kept in the database first and then announced in the office's Google Chat, so nothing is lost if Chat is
 // down. The directors see all requests at /call/requests and mark them as called.
 // It uses the database, the sign-in and the Google Chat webhook of the application form (apply/).
@@ -37,8 +37,8 @@ const nice = p => p.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
 module.exports = function call({ live, stage, apply }) {
   const { userOf, isDirector, origin, envOf, ready } = apply.auth, r = express.Router();
   const q = apply.bank.q;
-  // The form is taken only where the built Contact page has the button, so build.py alone decides when it goes live
-  const has = root => { try { return fs.readFileSync(path.join(root, 'contact-us', 'index.html'), 'utf8').includes('id="callme"'); } catch (e) { return false; } };
+  // The form is taken only where the built page for customers exists, so build.py alone decides when it goes live
+  const has = root => { try { return fs.readFileSync(path.join(root, 'your-project', 'index.html'), 'utf8').includes('id="callme"'); } catch (e) { return false; } };
   const on = { live: has(live), staging: has(stage) };
   let made = null;
   const table = () => made || (made = q(SCHEMA).catch(e => { made = null; throw e; }));

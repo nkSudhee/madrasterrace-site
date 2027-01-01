@@ -813,7 +813,7 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 CSS = """
-:root{--red:#9b1c1c;--green:#d5e6a0;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e2dccf;--paper:#f9f5ec url(/img/paper-light.webp) 0 0/500px}
+:root{--red:#9b1c1c;--green:#d5e6a0;--leaf:#6f8538;--blue:#87ceeb;--ink:#000;--mute:#555;--line:#e2dccf;--paper:#f9f5ec url(/img/paper-light.webp) 0 0/500px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font:300 18px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
@@ -913,9 +913,9 @@ th,td{border:1px solid #ccc;padding:8px 10px;text-align:left;vertical-align:top}
 th{background:#efe8d9}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:34px}
 .chips a{border:1px solid #bbb;padding:5px 12px;text-decoration:none;font-size:14px;border-radius:2px}
-.readon{margin:38px 0 0;padding:22px 24px 24px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8;animation:readon .6s}
+.readon{margin:38px 0 0;padding:22px 24px 24px;border:1px solid #c5d592;border-left:4px solid var(--leaf);background:#f5f8e6;animation:readon .6s}
 .readon[hidden]{display:none}.readon p{margin:0 0 14px;font-size:20px;font-weight:700}
-.readon .btn{display:inline-block;font-weight:700;font-size:17px;line-height:1.2;background:var(--red);color:#fff;border-radius:3px;padding:14px 24px;text-decoration:none}.readon .btn:hover{background:#7d1515}
+.readon .btn{display:inline-block;font-weight:700;font-size:17px;line-height:1.2;background:var(--green);color:var(--ink);border:1px solid var(--leaf);border-radius:3px;padding:14px 24px;text-decoration:none}.readon .btn:hover{background:#c5d98a}
 @keyframes readon{from{opacity:0}}
 .customer{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 54px;padding-top:30px;padding-bottom:50px;align-items:start}
 .customer h1{font-size:clamp(28px,4vw,38px);line-height:1.15;margin:0 0 14px}
@@ -960,17 +960,17 @@ th{background:#efe8d9}
 .chat b{font-weight:400}
 .chat~.totop{bottom:76px}
 @media (max-width:700px){.chat span{display:none}}
-.callme{max-width:560px;margin:0 0 20px;padding:24px 24px 26px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8}
+.callme{max-width:560px;margin:0 0 20px;padding:24px 24px 26px;border:1px solid #c5d592;border-left:4px solid var(--leaf);background:#f5f8e6}
 .callme p{margin:0 0 14px}
 .callme h2{font-size:23px;line-height:1.3;margin:0 0 8px}
-.callme .btn{display:block;font:700 17px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--red);color:#fff;border:1px solid var(--red);border-radius:3px;padding:14px 24px;cursor:pointer}
-.callme .btn:hover{background:#7d1515}.callme .btn[disabled]{opacity:.5;cursor:default}
+.callme .btn{display:block;font:700 17px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--green);color:var(--ink);border:1px solid var(--leaf);border-radius:3px;padding:14px 24px;cursor:pointer}
+.callme .btn:hover{background:#c5d98a}.callme .btn[disabled]{opacity:.5;cursor:default}
 html:not(.js) .callme{display:none}
 .callme label{display:block;font-weight:700;margin:16px 0 5px}.callme label span{font-weight:300}
 .callme input,.callme textarea{display:block;width:100%;font:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid #8d867a;border-radius:3px;padding:11px 12px;min-height:46px;resize:vertical}
 .callme :is(input,textarea),.callme .cm-done{scroll-margin-top:110px}
 .callme small{display:block;font-size:15px;line-height:1.45;color:var(--mute);margin:7px 0 0}
-.callme :is(input,textarea,button):focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.callme :is(input,textarea,button):focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
 .callme .cm-more{position:absolute;left:-9999px}
 .callme .cm-say{color:var(--red);font-weight:700;margin:16px 0}
 .callme .cm-done{margin:0;outline:none}

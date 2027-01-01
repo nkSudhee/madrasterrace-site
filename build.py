@@ -510,8 +510,8 @@ def page_forms():
 # only once the article has been read (see JS), so it is not in the menu or the sitemap.
 # On staging only for now. To put it live, drop the STAGING checks in page_customer(), page_privacy() and page_posts()
 CUSTOMER_PATH = "/your-project"
-# Who makes the calls, for now. Described as on the Home page; change it here when someone else takes over
-CALLER = "<strong>Sudheendra NK</strong>, a Chartered Engineer with 30+ years of experience, who drives every project of ours from a budgeting point of view."
+# Who makes the calls, for now; change it here when someone else takes over
+CALLER = "<strong>Sudheendra NK</strong>, Director, or <strong>Archana Y</strong>, Principal Architect, who drive every project of ours."
 CALL_ME = '''<div class="callme" id="callme">
 <h2>Shall we call you?</h2>
 <p>Leave your number, and we will call you the same day or the next day to discuss your project.</p>
@@ -532,27 +532,27 @@ def page_customer():
         return
     body = f"""<section class="wrap customer">
 <div class="cu-text">
-<h1>Planning to build or renovate?</h1>
-<p class="cu-lead">A short conversation early on can save you time, money and worry later. Tell us what you have in mind, and we will help you see your way forward.</p>
+<h1>Planning to build or&nbsp;renovate?</h1>
+<p class="cu-lead">A short conversation early on can get you moving in the <strong>right direction</strong> sooner. Tell us what you have in mind, and we will help you find your way forward.</p>
 <figure>{pic("local:courtyard-house", 800, "Courtyard House by Madras Terrace: a young tree growing in an open courtyard, with stone-clad walls and timber windows around it", "(max-width:760px) 100vw, 560px", lazy=False)}</figure>
-<h2>What you get from the call</h2>
+<h2>What you get from the conversation</h2>
 <p>Practical guidance for your own site or building, on questions such as:</p>
 <ul>
+<li>How much should you plan and design before construction starts?</li>
 <li>Should you <a href="/post/rebuild-or-renovate">rebuild or renovate</a>?</li>
-<li>What could be behind a leaky roof, wet walls or bathroom leaks, and what should you check first?</li>
 <li>How can your home stay naturally cool and bright?</li>
-<li>What shapes the budget, and which approvals should you plan for?</li>
+<li>What drives the budget? How do approvals work?</li>
 <li>What is a sensible next step?</li>
 </ul>
-<h2>Who will call you</h2>
-<p>{CALLER} You will hear from us the same day or the next day.</p>
+<h2>Who you will talk to</h2>
+<p>{CALLER}</p>
 <h2>Good to keep handy</h2>
 <p>None of this is a must. It only makes the guidance more useful.</p>
 <ul>
-<li>where the site or building is, and its rough size</li>
-<li>for an old building, its age and any photos</li>
-<li>when you would like to start</li>
-<li>a rough budget, if you have one</li>
+<li>A rough sketch or dimensions</li>
+<li>For an old building, its age and any photos</li>
+<li>Google Maps location of the site or building</li>
+<li>Your timeline, if you have one</li>
 </ul>
 </div>
 <div class="cu-form">

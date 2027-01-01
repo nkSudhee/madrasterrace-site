@@ -504,32 +504,65 @@ def page_forms():
                 f'src="https://docs.google.com/forms/d/e/{fid}/viewform?embedded=true" loading="lazy">Loading…</iframe></section>')
         write("/" + slug, layout("/" + slug, t, d, body, active="/internship" if slug == "internship" else "/contact-us"))
 
-# "Call me to discuss": a short form for customers on the Contact page, taken by call/.
-# On staging only for now. To put it live, drop the STAGING check here, in page_privacy() and in page_posts()
+# The page for customers, with the "call me" form that call/ takes. Reached from the button after an article, which shows
+# only once the article has been read (see JS), so it is not in the menu or the sitemap.
+# On staging only for now. To put it live, drop the STAGING checks in page_customer(), page_privacy() and page_posts()
+CUSTOMER_PATH = "/your-project"
 CALL_ME = '''<div class="callme" id="callme">
-<h2>For customers: planning to build or renovate?</h2>
+<h2>Shall we call you?</h2>
 <p>Tell us how to reach you, and we will call you to discuss your project.</p>
-<p>This is only for customers. For internships and jobs, please use the forms below.</p>
-<button class="btn" type="button" aria-expanded="false" aria-controls="callform">Call me to discuss</button>
-<form id="callform" hidden novalidate>
+<form id="callform" novalidate>
 <label for="cm-name">Your name</label><input id="cm-name" name="name" type="text" autocomplete="name" maxlength="80" required>
 <label for="cm-phone">Phone number</label><input id="cm-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
 <label for="cm-note">About your project <span>(if you like)</span></label><textarea id="cm-note" name="note" rows="3" maxlength="500" aria-describedby="cm-eg"></textarea>
 <small id="cm-eg">For example, a new house or a renovation, where it is, and a good time to call.</small>
 <div class="cm-more" aria-hidden="true"><label for="cm-more">Leave this empty</label><input id="cm-more" name="more" type="text" tabindex="-1" autocomplete="off"></div>
 <p class="cm-say" role="alert"></p>
-<button class="btn" type="submit">Please call me</button>
+<button class="btn" type="submit">Call me to discuss</button>
 <small>We use these details only to call you about your project. <a href="/privacy">Privacy</a></small>
 </form>
+</div>'''
+
+def page_customer():
+    if not STAGING:
+        return
+    body = f"""<section class="wrap customer">
+<div class="cu-text">
+<h1>Planning to build or renovate?</h1>
+<p class="cu-lead">This page is for you if you are thinking about a new building, or about what to do with an old one. Every project of ours begins with listening, so let us start with a conversation.</p>
+<figure>{pic("local:courtyard-house", 800, "Courtyard House by Madras Terrace: a young tree growing in an open courtyard, with stone-clad walls and timber windows around it", "(max-width:760px) 100vw, 560px", lazy=False)}</figure>
+<h2>You may be</h2>
+<ul>
+<li>planning a house that stays naturally cool and bright</li>
+<li>living with a leaky roof, wet walls or bathroom leaks</li>
+<li>wondering whether to <a href="/post/rebuild-or-renovate">rebuild or renovate</a></li>
+<li>planning a commercial building, a school, or the interiors of a home or office</li>
+</ul>
+<h2>What we talk about</h2>
+<p>Tell us about the place, the people who will use it and what you hope for. Ask us anything you have been wondering about.</p>
+<h2>Good to keep handy</h2>
+<p>None of this is a must. It only makes the conversation easier.</p>
+<ul>
+<li>where the site or building is</li>
+<li>its rough size and, for an old building, its age</li>
+<li>photos or drawings, if you have them</li>
+<li>what you would like to build or change</li>
+</ul>
 </div>
-'''
+<div class="cu-form">
+{CALL_ME}
+<p class="cu-else">Looking for an internship or a job? Please see our <a href="/contact-us">Contact page</a>.</p>
+</div>
+</section>"""
+    write(CUSTOMER_PATH, layout(CUSTOMER_PATH, "Planning to Build or Renovate? | Madras Terrace Architects, Chennai",
+          "For people planning a new building or a renovation in Chennai: leave your number and Madras Terrace Architects will call you to discuss your project.", body))
 
 def page_contact():
     body = """<section class="wrap contact">
 <h1 class="sr">Contact Madras Terrace Architects</h1>
 <p><strong>Office:</strong><br>#702, Anna Salai<br>Mount Casa Blanca<br>Chennai 600 006</p>
 <p><strong>Mobile:</strong> <a href="tel:+917200090909">+91-72000-90909</a></p>
-""" + (CALL_ME if STAGING else "") + """<p>If you are seeking an Internship, please fill out <a href="/internship">this form</a>.</p>
+<p>If you are seeking an Internship, please fill out <a href="/internship">this form</a>.</p>
 <p>If you are looking for a Junior Architect opportunity, please fill out <a href="/junior-architect">this form</a>.</p>
 <p>If you are looking for a Site Engineer opportunity, please fill out <a href="/site-engineer">this form</a>.</p>
 <p>In case of any other queries, please write to <a href="mailto:info@MadrasTerrace.com">info@MadrasTerrace.com</a></p>
@@ -541,8 +574,9 @@ def page_contact():
     write("/contact-us", layout("/contact-us", "Contact Madras Terrace Architects, Anna Salai, Chennai",
           "Madras Terrace Architects, #702 Anna Salai, Mount Casa Blanca, Chennai 600 006. +91-72000-90909. info@MadrasTerrace.com", body))
 
+READ_PRIVACY = "When you read an article, your browser works out whether you have had time to read it, so that it can show a button at the end. This is not stored or sent to us. "
 CALL_PRIVACY = '''<h2>When you ask us to call you</h2>
-<p>If you use "Call me to discuss" on our Contact page, we keep your name, phone number and note, and when you sent them. We use them only to call you about your project. They reach our office as a Google Chat message and are kept in a list on this website that only the directors can open.</p>
+<p>If you ask for a call on our page for customers, we keep your name, phone number and note, and when you sent them. We use them only to call you about your project. They reach our office as a Google Chat message and are kept in a list on this website that only the directors can open.</p>
 <p>To stop misuse, the website remembers for about an hour which internet connection a request came from. This is not kept with your request.</p>
 <p>We delete requests from this website after 12 months. To have yours deleted earlier, from Google Chat too, write to us at the address below and mention the phone number you gave.</p>
 '''
@@ -554,7 +588,7 @@ def page_privacy():
 <h1>Privacy</h1>
 <p>This page says what information Madras Terrace collects through this website, why, and how to have it deleted.</p>
 <h2>When you look around the website</h2>
-<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. Our hosting company may keep short technical records of visits.</p>
+<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. {READ_PRIVACY if STAGING else ""}Our hosting company may keep short technical records of visits.</p>
 <h2>When you write to us or call us</h2>
 <p>We use what you tell us to reply to you and to work on your project.</p>
 {CALL_PRIVACY if STAGING else ""}<h2>When you apply for an internship or a job</h2>
@@ -610,8 +644,8 @@ def page_explore():
         feed_page(f"/explore/tags/{slugify(t)}", f"{t} | Madras Terrace", f"Posts tagged {t} on Madras Terrace Architects.", ps, heading=t)
     return tags
 
-# A small link after every article, to the customer form on the Contact page, already open. Staging only, like CALL_ME.
-CALL_LINK = '<aside class="calllink">Planning to build or renovate? <a href="/contact-us#callme">Ask us to call you</a></aside>'
+# After every article, hidden until the JS below finds that it has been read. Staging only, like the page it opens.
+CALL_LINK = f'<aside class="readon" id="readon" hidden><p>Planning to build or renovate?</p><a class="btn" href="{CUSTOMER_PATH}">Talk to us about your project</a></aside>'
 
 def page_posts():
     for p in POSTS:
@@ -661,14 +695,28 @@ def sitemap(tags):
     open(os.path.join(OUT, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 
 JS = r"""
-// Contact page: "Call me to discuss"
+// The button after an article shows once the article has been read: its end has been on the screen, and enough time has
+// gone by for its length (two fifths of a normal reading time, 15 to 90 seconds). Only time with the page in view and in
+// use counts. Worked out here only: nothing is stored or sent, and the privacy page says so.
 document.addEventListener('DOMContentLoaded', function () {
-  var box = document.getElementById('callme'), form = document.getElementById('callform');
+  var box = document.getElementById('readon');
+  if (!box) return;
+  var words = box.parentNode.textContent.trim().split(/\s+/).length, need = Math.min(90, Math.max(15, words / 10));
+  var spent = 0, moved = Date.now(), last = box.previousElementSibling, timer;
+  ['scroll', 'pointermove', 'touchstart', 'keydown'].forEach(function (n) { addEventListener(n, function () { moved = Date.now(); }, { passive: true }); });
+  var ended = false;
+  timer = setInterval(function () {
+    if (document.hidden) return;
+    if (Date.now() - moved < 45000) spent++;
+    if (last.getBoundingClientRect().bottom < innerHeight) ended = true;
+    if (ended && spent >= need) { box.hidden = false; clearInterval(timer); }
+  }, 1000);
+});
+// The page for customers: "Call me to discuss"
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('callform');
   if (!form) return;
-  var open = box.querySelector('button'), say = form.querySelector('.cm-say'), send = form.querySelector('[type=submit]'), since;
-  function show() { form.hidden = false; open.hidden = true; since = since || Date.now(); }
-  open.addEventListener('click', function () { show(); form.elements.name.focus(); });
-  if (location.hash === '#callme') show(); // from the link after an article
+  var say = form.querySelector('.cm-say'), send = form.querySelector('[type=submit]'), since = Date.now();
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = form.elements, empty = !f.name.value.trim() ? f.name : !f.phone.value.trim() ? f.phone : null;
@@ -686,7 +734,7 @@ document.addEventListener('DOMContentLoaded', function () {
       })
       .catch(function (x) {
         say.textContent = x.say || 'That did not go through. Please check your internet connection and try again, or call us on +91-72000-90909.';
-        send.disabled = false; send.textContent = 'Please call me';
+        send.disabled = false; send.textContent = 'Call me to discuss';
       });
   });
 });
@@ -859,7 +907,18 @@ th,td{border:1px solid #ccc;padding:8px 10px;text-align:left;vertical-align:top}
 th{background:#efe8d9}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:34px}
 .chips a{border:1px solid #bbb;padding:5px 12px;text-decoration:none;font-size:14px;border-radius:2px}
-.calllink{margin:34px 0 0}.calllink a{color:var(--red);font-weight:700}
+.readon{margin:38px 0 0;padding:22px 24px 24px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8;animation:readon .6s}
+.readon[hidden]{display:none}.readon p{margin:0 0 14px;font-size:20px;font-weight:700}
+.readon .btn{display:inline-block;font-weight:700;font-size:17px;line-height:1.2;background:var(--red);color:#fff;border-radius:3px;padding:14px 24px;text-decoration:none}.readon .btn:hover{background:#7d1515}
+@keyframes readon{from{opacity:0}}
+.customer{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 54px;padding-top:30px;padding-bottom:50px;align-items:start}
+.customer h1{font-size:clamp(28px,4vw,38px);line-height:1.15;margin:0 0 14px}
+.customer .cu-text h2{font-size:23px;margin:30px 0 8px}.customer p{margin:0 0 14px}
+.customer figure{margin:24px 0 0}.customer figure img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.customer ul{margin:0;padding-left:22px}.customer li{margin:0 0 7px}
+.cu-form{position:sticky;top:20px}.cu-else{font-size:16px;color:var(--mute)}
+@media (max-width:760px){.customer{grid-template-columns:minmax(0,1fr)}.cu-form{position:static}}
+@media (prefers-reduced-motion:reduce){.readon{animation:none}}
 .related{margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
@@ -895,12 +954,12 @@ th{background:#efe8d9}
 .chat b{font-weight:400}
 .chat~.totop{bottom:76px}
 @media (max-width:700px){.chat span{display:none}}
-.callme{scroll-margin-top:90px;max-width:560px;margin:30px 0 36px;padding:24px 24px 26px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8}
+.callme{max-width:560px;margin:0 0 20px;padding:24px 24px 26px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8}
 .callme p{margin:0 0 14px}
 .callme h2{font-size:23px;line-height:1.3;margin:0 0 8px}
 .callme .btn{display:block;font:700 17px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--red);color:#fff;border:1px solid var(--red);border-radius:3px;padding:14px 24px;cursor:pointer}
 .callme .btn:hover{background:#7d1515}.callme .btn[disabled]{opacity:.5;cursor:default}
-html:not(.js) .callme,.callme [hidden]{display:none}
+html:not(.js) .callme{display:none}
 .callme label{display:block;font-weight:700;margin:16px 0 5px}.callme label span{font-weight:300}
 .callme input,.callme textarea{display:block;width:100%;font:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid #8d867a;border-radius:3px;padding:11px 12px;min-height:46px;resize:vertical}
 .callme :is(input,textarea),.callme .cm-done{scroll-margin-top:110px}
@@ -975,7 +1034,7 @@ def main():
                  "Interior design for homes, offices and showrooms by Madras Terrace Architects, Chennai.", INT,
                  "Interior design projects", "Interior design by Madras Terrace")
     # /projects is hidden for now: server.js redirects it to /offerings
-    page_renovation(); page_forms(); page_contact(); page_privacy()
+    page_renovation(); page_forms(); page_contact(); page_customer(); page_privacy()
     tags = page_explore(); page_posts(); page_404(); sitemap(tags)
     # every menu link must have a page
     missing = [h for _, h in NAV if not os.path.exists(os.path.join(OUT, h.strip("/"), "index.html"))]

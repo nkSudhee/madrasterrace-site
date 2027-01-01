@@ -22,8 +22,8 @@ Google sign-in needs the redirect addresses `https://new.madrasterrace.in/apply/
 This repository is public: questions, scoring guides and applications live only in the database.
 
 ## Call requests
-"Call me to discuss" on the Contact page is taken by `call/`: name, phone number and an optional note, without sign-in. A request is saved in the database, then announced in Google Chat (`GOOGLE_CHAT_WEBHOOK_URL`); if Chat is down it is tried again every 10 minutes. The directors' list is at /call/requests. State: /call/status.
-A hidden box, a minimum time and limits per connection, number and day keep programs out. The form works only on a site whose built Contact page has the button (`CALL_ME` in `build.py`). The privacy page describes what is kept: change both together.
+"Call me to discuss" on the page for customers (/your-project) is taken by `call/`: name, phone number and an optional note, without sign-in. A request is saved in the database, then announced in Google Chat (`GOOGLE_CHAT_WEBHOOK_URL`); if Chat is down it is tried again every 10 minutes. The directors' list is at /call/requests. State: /call/status.
+A hidden box, a minimum time and limits per connection, number and day keep programs out. The form works only on a site that has the page (`page_customer` in `build.py`). Articles show a button to it once they have been read; the browser works that out and sends nothing. The privacy page describes what is kept: change both together.
 
 ## Edit page
 `edit/` is the directors' page at https://new.madrasterrace.in/edit: tap a text, change it, Save. It uses the sign-in and the database of the application form.

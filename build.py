@@ -508,7 +508,6 @@ def page_forms():
 
 # The page for customers, with the "call me" form that call/ takes. Reached from the button after an article, which shows
 # only once the article has been read (see JS), so it is not in the menu or the sitemap.
-# On staging only for now. To put it live, drop the STAGING checks in page_customer(), page_privacy() and page_posts()
 CUSTOMER_PATH = "/your-project"
 # Who makes the calls, for now; change it here when someone else takes over
 CALLER = "<strong>Sudheendra NK</strong>, Director, or <strong>Archana Y</strong>, Principal Architect, who drive every project of ours."
@@ -528,8 +527,6 @@ CALL_ME = '''<div class="callme" id="callme">
 </div>'''
 
 def page_customer():
-    if not STAGING:
-        return
     body = f"""<section class="wrap customer">
 <div class="cu-text">
 <h1>Planning to build or&nbsp;renovate?</h1>
@@ -594,10 +591,10 @@ def page_privacy():
 <h1>Privacy</h1>
 <p>This page says what information Madras Terrace collects through this website, why, and how to have it deleted.</p>
 <h2>When you look around the website</h2>
-<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. {READ_PRIVACY if STAGING else ""}Our hosting company may keep short technical records of visits.</p>
+<p>We do not use advertising or visitor tracking. Some fonts, photos and the map come from other companies, such as Google, so your browser contacts them to show the page. {READ_PRIVACY}Our hosting company may keep short technical records of visits.</p>
 <h2>When you write to us or call us</h2>
 <p>We use what you tell us to reply to you and to work on your project.</p>
-{CALL_PRIVACY if STAGING else ""}<h2>When you apply for an internship or a job</h2>
+{CALL_PRIVACY}<h2>When you apply for an internship or a job</h2>
 <p>You sign in with Google on our application form. Google gives us your name, email address and a Google account number, so that we know who is applying. We do not see your password, and we do not get access to your Gmail, Drive, contacts or anything else in your Google account. We use these details only for your application.</p>
 <p>We also keep:</p>
 <ul>
@@ -616,7 +613,7 @@ def page_privacy():
 <h2>To see, correct or delete your information</h2>
 <p>Write to {mail} from the email address you applied with. Tell us if you also emailed us your portfolio, so that we can delete that too.</p>
 <p>Madras Terrace, #702, Anna Salai, Mount Casa Blanca, Chennai 600 006.</p>
-<p>Last updated: {"1 January 2027" if STAGING else "31 December 2026"}</p>
+<p>Last updated: 1 January 2027</p>
 </article>"""
     write("/privacy", layout("/privacy", "Privacy | Madras Terrace Architects, Chennai",
           "What information Madras Terrace collects through this website and its application forms, why, and how to have it deleted.", body))
@@ -650,7 +647,7 @@ def page_explore():
         feed_page(f"/explore/tags/{slugify(t)}", f"{t} | Madras Terrace", f"Posts tagged {t} on Madras Terrace Architects.", ps, heading=t)
     return tags
 
-# After every article, hidden until the JS below finds that it has been read. Staging only, like the page it opens.
+# After every article, hidden until the JS below finds that it has been read.
 CALL_LINK = f'<aside class="readon" id="readon" hidden><p>Planning to build or renovate?</p><a class="btn" href="{CUSTOMER_PATH}">Talk to us about your project</a></aside>'
 
 def page_posts():
@@ -664,7 +661,7 @@ def page_posts():
                   [q for q in POSTS if q["slug"] != p["slug"]][:3]
         rel = "".join(f'<li><a href="/post/{q["slug"]}">{esc(q["title"])}</a></li>' for q in related)
         body = (f'<article class="wrap post"><h1>{esc(p["title"])}</h1><p class="byline">{meta}{upd}</p>'
-                f'{render_body(p["body"])}{CALL_LINK if STAGING else ""}<div class="chips">{chips}</div>'
+                f'{render_body(p["body"])}{CALL_LINK}<div class="chips">{chips}</div>'
                 f'<aside class="related"><h3>Recent posts</h3><ul>{rel}</ul></aside></article>')
         d = excerpt(p, 155)
         ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"],
@@ -1022,8 +1019,7 @@ footer a{color:inherit}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.top,.totop{transition:none}}
 """
 # Menu, links and buttons: green instead of red, asked for on 1 Jan 2027. Red (--red) stays for errors and warnings.
-# On staging only until it may go live: then use the green for both.
-ACCENT = ("#4f6420", "#3d4e18", "#1f7d1f") if STAGING else ("#9b1c1c", "#7d1515", "#9b1c1c")  # links and buttons, pressed, menu
+ACCENT = ("#4f6420", "#3d4e18", "#1f7d1f")  # links and buttons, pressed, menu
 CSS = CSS.replace("ACCENT", ACCENT[0]).replace("DARK", ACCENT[1]).replace("MENU", ACCENT[2])
 
 def main():

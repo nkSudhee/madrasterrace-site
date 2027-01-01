@@ -505,7 +505,7 @@ def page_forms():
         write("/" + slug, layout("/" + slug, t, d, body, active="/internship" if slug == "internship" else "/contact-us"))
 
 # "Call me to discuss": a short form for customers on the Contact page, taken by call/.
-# On staging only for now. To put it live, drop the STAGING check here and in page_privacy()
+# On staging only for now. To put it live, drop the STAGING check here, in page_privacy() and in page_posts()
 CALL_ME = '''<div class="callme" id="callme">
 <h2>For customers: planning to build or renovate?</h2>
 <p>Tell us how to reach you, and we will call you to discuss your project.</p>
@@ -610,6 +610,9 @@ def page_explore():
         feed_page(f"/explore/tags/{slugify(t)}", f"{t} | Madras Terrace", f"Posts tagged {t} on Madras Terrace Architects.", ps, heading=t)
     return tags
 
+# A small link after every article, to the customer form on the Contact page, already open. Staging only, like CALL_ME.
+CALL_LINK = '<aside class="calllink">Planning to build or renovate? <a href="/contact-us#callme">Ask us to call you</a></aside>'
+
 def page_posts():
     for p in POSTS:
         im = first_image(p)
@@ -621,7 +624,7 @@ def page_posts():
                   [q for q in POSTS if q["slug"] != p["slug"]][:3]
         rel = "".join(f'<li><a href="/post/{q["slug"]}">{esc(q["title"])}</a></li>' for q in related)
         body = (f'<article class="wrap post"><h1>{esc(p["title"])}</h1><p class="byline">{meta}{upd}</p>'
-                f'{render_body(p["body"])}<div class="chips">{chips}</div>'
+                f'{render_body(p["body"])}{CALL_LINK if STAGING else ""}<div class="chips">{chips}</div>'
                 f'<aside class="related"><h3>Recent posts</h3><ul>{rel}</ul></aside></article>')
         d = excerpt(p, 155)
         ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"],
@@ -663,9 +666,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var box = document.getElementById('callme'), form = document.getElementById('callform');
   if (!form) return;
   var open = box.querySelector('button'), say = form.querySelector('.cm-say'), send = form.querySelector('[type=submit]'), since;
-  open.addEventListener('click', function () {
-    form.hidden = false; open.hidden = true; since = Date.now(); form.elements.name.focus();
-  });
+  function show() { form.hidden = false; open.hidden = true; since = since || Date.now(); }
+  open.addEventListener('click', function () { show(); form.elements.name.focus(); });
+  if (location.hash === '#callme') show(); // from the link after an article
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = form.elements, empty = !f.name.value.trim() ? f.name : !f.phone.value.trim() ? f.phone : null;
@@ -856,6 +859,7 @@ th,td{border:1px solid #ccc;padding:8px 10px;text-align:left;vertical-align:top}
 th{background:#efe8d9}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:34px}
 .chips a{border:1px solid #bbb;padding:5px 12px;text-decoration:none;font-size:14px;border-radius:2px}
+.calllink{margin:34px 0 0}.calllink a{color:var(--red);font-weight:700}
 .related{margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
 .related h3{font-size:18px;margin:0 0 8px}
 .related ul{padding-left:20px}
@@ -891,7 +895,7 @@ th{background:#efe8d9}
 .chat b{font-weight:400}
 .chat~.totop{bottom:76px}
 @media (max-width:700px){.chat span{display:none}}
-.callme{max-width:560px;margin:30px 0 36px;padding:24px 24px 26px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8}
+.callme{scroll-margin-top:90px;max-width:560px;margin:30px 0 36px;padding:24px 24px 26px;border:1px solid var(--line);border-left:4px solid var(--red);background:#fffdf8}
 .callme p{margin:0 0 14px}
 .callme h2{font-size:23px;line-height:1.3;margin:0 0 8px}
 .callme .btn{display:block;font:700 17px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--red);color:#fff;border:1px solid var(--red);border-radius:3px;padding:14px 24px;cursor:pointer}

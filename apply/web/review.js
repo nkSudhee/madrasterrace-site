@@ -26,7 +26,7 @@
   var USE = { none: 'No', language: 'Only for grammar or translation', more: 'Yes, for more than grammar or translation' };
   function roleName(r) { return L.roles[r].title.replace('Application for ', ''); }
   function bar(on) {
-    return el('div', { class: 'bar' }, el('button', { type: 'button', class: 'tab' + (on === 'list' ? ' on' : ''), onclick: list }, 'Applications'), el('button', { type: 'button', class: 'tab' + (on === 'q' ? ' on' : ''), onclick: bank }, 'Question bank'), el('span', { class: 'grow' }),
+    return el('div', { class: 'bar' }, el('button', { type: 'button', class: 'tab' + (on === 'list' ? ' on' : ''), onclick: list }, 'Applications'), el('button', { type: 'button', class: 'tab' + (on === 'q' ? ' on' : ''), onclick: bank }, 'Question bank'), el('a', { class: 'tab', href: '/call/requests', style: 'text-decoration:none' }, 'Call requests'), el('span', { class: 'grow' }),
       el('span', { class: 'dim' }, L.user), el('a', { class: 'link', href: '/apply/login?to=review' }, 'Switch account'));
   }
   function pick(opts, value, fn, label) { return el('select', { 'aria-label': label, onchange: function (e) { fn(e.target.value); } }, opts.map(function (o) { return el('option', { value: o[0], selected: o[0] === value }, o[1]); })); }
